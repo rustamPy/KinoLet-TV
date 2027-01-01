@@ -36,8 +36,8 @@ void main() {
     expect(rezka.category('/films/', 1), 'https://rezka.ag/films/');
     final search = Uri.parse(rezka.search('тест & +', 2));
     expect(search.path, '/search/');
-    expect(search.queryParameters['story'], 'тест & +');
-    expect(search.queryParameters['search_start'], '2');
+    expect(search.queryParameters['q'], 'тест & +');
+    expect(search.queryParameters['page'], '2');
   });
 
   test('Rezka lists deduplicate titles and reject off-site links', () {

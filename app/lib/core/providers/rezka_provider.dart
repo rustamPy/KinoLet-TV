@@ -26,7 +26,7 @@ class RezkaProvider extends SiteProvider {
 
   @override
   String search(String query, int page) =>
-      '$base/search/?do=search&subaction=search&search_start=$page&story=${Uri.encodeQueryComponent(query)}';
+      '$base/search/?do=search&subaction=search&q=${Uri.encodeQueryComponent(query)}&page=$page';
 
   static String _text(Element? node) => node?.text.trim().replaceAll(RegExp(r'\s+'), ' ') ?? '';
   static String _year(String text) => RegExp(r'(?:19|20)\d{2}').firstMatch(text)?[0] ?? '';
@@ -104,7 +104,7 @@ class RezkaProvider extends SiteProvider {
       );
     }
     final current =
-        int.tryParse(page.queryParameters['search_start'] ?? RegExp(r'/page/(\d+)').firstMatch(page.path)?[1] ?? '') ??
+        int.tryParse(page.queryParameters['page'] ?? RegExp(r'/page/(\d+)').firstMatch(page.path)?[1] ?? '') ??
         1;
     final next = doc
         .querySelectorAll('.b-navigation a[href], a[rel="next"]')
