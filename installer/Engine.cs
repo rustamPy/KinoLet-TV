@@ -30,7 +30,7 @@ public interface IAsk
 
 public sealed class Engine : IAsyncDisposable
 {
-    private const string Releases = "https://api.github.com/repos/rustamPy/Vzor-Tizen/releases?per_page=30";
+    private const string Releases = "https://api.github.com/repos/rustamPy/Vzor-Samsung-TV/releases?per_page=30";
 
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromMinutes(10) };
     private readonly InProcessSdbEngine _sdb = new();

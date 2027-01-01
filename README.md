@@ -52,7 +52,7 @@
 **Mac:** открой «Терминал», вставь команду и нажми Enter.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Tizen/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.sh | sh
 ```
 
 Откроется окно: перетащи **Vzor Tizen Installer** в папку Applications и запусти его оттуда.
@@ -60,7 +60,7 @@ curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Tizen/main/install.sh
 **Windows:** открой PowerShell, вставь команду и нажми Enter.
 
 ```powershell
-irm https://raw.githubusercontent.com/rustamPy/Vzor-Tizen/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 | iex
 ```
 
 Установщик скачается в «Загрузки» и откроется сам.
@@ -75,9 +75,9 @@ irm https://raw.githubusercontent.com/rustamPy/Vzor-Tizen/main/install.ps1 | iex
 
 | Компьютер | Файл |
 |---|---|
-| Mac с чипом Apple (M1 и новее) | [Vzor-Tizen-Installer-mac-apple.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-mac-apple.dmg) |
-| Mac с процессором Intel | [Vzor-Tizen-Installer-mac-intel.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-mac-intel.dmg) |
-| Windows 10 и 11 | [Vzor-Tizen-Installer-windows.exe](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-windows.exe) |
+| Mac с чипом Apple (M1 и новее) | [Vzor-Tizen-Installer-mac-apple.dmg](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-Installer-mac-apple.dmg) |
+| Mac с процессором Intel | [Vzor-Tizen-Installer-mac-intel.dmg](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-Installer-mac-intel.dmg) |
+| Windows 10 и 11 | [Vzor-Tizen-Installer-windows.exe](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-Installer-windows.exe) |
 
 </details>
 
@@ -183,7 +183,7 @@ flutter test
 installer/build.sh
 ```
 
-Он берёт самый новый `.tpk` из [релизов](https://github.com/rustamPy/Vzor-Tizen/releases) и подписывает его заново для каждого телевизора. В релиз клади `.tpk` с временной подписью: в обычной есть номер твоего телевизора и данные учётной записи.
+Он берёт самый новый `.tpk` из [релизов](https://github.com/rustamPy/Vzor-Samsung-TV/releases) и подписывает его заново для каждого телевизора. В релиз клади `.tpk` с временной подписью: в обычной есть номер твоего телевизора и данные учётной записи.
 
 Как прислать изменения: [CONTRIBUTING.md](CONTRIBUTING.md).
 
