@@ -3,7 +3,7 @@ description: "Kinolet для телевизоров Samsung (Tizen): фильм�
 publish_to: 'none'
 
 # Also in tizen/tizen-manifest.xml: change both.
-version: 1.0.7+8
+version: 1.1.0+9
 
 environment:
   sdk: ^3.13.7
