@@ -47,18 +47,41 @@
 
 Нужны телевизор Samsung **2021 года или новее** (Tizen 6.0+), компьютер в той же сети и бесплатная учётная запись Samsung. Проверено на QE65QN70F (2025, Tizen 10), другие модели не пробовали.
 
-1. Скачай **Vzor Tizen Installer** для своего компьютера:
+Скачивать проект не нужно. Одна команда сама возьмёт подходящий установщик.
 
-   | Компьютер | Файл |
-   |---|---|
-   | Mac с чипом Apple (M1 и новее) | [Vzor-Tizen-Installer-mac-apple.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-mac-apple.dmg) |
-   | Mac с процессором Intel | [Vzor-Tizen-Installer-mac-intel.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-mac-intel.dmg) |
-   | Windows 10 и 11 | [Vzor-Tizen-Installer-windows.exe](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-windows.exe) |
+**Mac:** открой «Терминал», вставь команду и нажми Enter.
 
-2. Открой его. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
-3. Нажми «Установить Vzor Tizen». В первый раз откроется страница Samsung: войди там. Дальше программа сама сделает сертификат, подпишет Vzor и поставит его.
+```sh
+curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Tizen/main/install.sh | sh
+```
 
-Чтобы обновить Vzor, открой Vzor Tizen Installer и нажми «Установить Vzor Tizen» ещё раз.
+Откроется окно: перетащи **Vzor Tizen Installer** в папку Applications и запусти его оттуда.
+
+**Windows:** открой PowerShell, вставь команду и нажми Enter.
+
+```powershell
+irm https://raw.githubusercontent.com/rustamPy/Vzor-Tizen/main/install.ps1 | iex
+```
+
+Установщик скачается в «Загрузки» и откроется сам.
+
+**Дальше в Vzor Tizen Installer:**
+
+1. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
+2. Нажми «Установить Vzor Tizen». В первый раз откроется страница Samsung: войди там. Дальше программа сама сделает сертификат, подпишет приложение и поставит его.
+
+<details>
+<summary><b>Скачать установщик вручную</b></summary>
+
+| Компьютер | Файл |
+|---|---|
+| Mac с чипом Apple (M1 и новее) | [Vzor-Tizen-Installer-mac-apple.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-mac-apple.dmg) |
+| Mac с процессором Intel | [Vzor-Tizen-Installer-mac-intel.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-mac-intel.dmg) |
+| Windows 10 и 11 | [Vzor-Tizen-Installer-windows.exe](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-windows.exe) |
+
+</details>
+
+Чтобы обновить Vzor Tizen, открой Vzor Tizen Installer и нажми «Установить Vzor Tizen» ещё раз.
 
 **Компьютер предупреждает о неизвестной программе.** У Vzor Tizen Installer нет платной подписи Apple и Microsoft, поэтому в первый раз нужно разрешить его вручную.
 
@@ -102,7 +125,7 @@ sdb devices
 cd app
 flutter-tizen pub get
 flutter-tizen build tpk --device-profile tv --release
-sdb install build/tizen/tpk/com.nanomolydev.vzor-3.0.2.tpk
+sdb install build/tizen/tpk/com.nanomolydev.vzor-1.0.0.tpk
 ```
 
 Vzor Tizen появится в **Apps**.

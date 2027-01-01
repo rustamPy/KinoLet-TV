@@ -81,8 +81,9 @@ class Updater extends ChangeNotifier {
   }
 
   Future<void> check({bool force = false}) async {
-    if (Tizen.on) {
-      // Installed from a computer: there is no build to offer. Only the version, for the settings.
+    if (Tizen.on || Platform.isMacOS) {
+      // The TV gets new versions from Vzor Tizen Installer, and the Mac only previews this app: the
+      // builds listed below are the original Vzor's. Only the version, for the settings.
       if (current.isEmpty) current = (await PackageInfo.fromPlatform()).version;
       return notifyListeners();
     }
