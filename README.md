@@ -125,7 +125,7 @@ sdb devices
 cd app
 flutter-tizen pub get
 flutter-tizen build tpk --device-profile tv --release
-sdb install build/tizen/tpk/com.rustampy.vzor-tizen-1.0.3.tpk
+sdb install build/tizen/tpk/com.rustampy.vzor-tizen-1.0.4.tpk
 ```
 
 Vzor Tizen появится в **Apps**.

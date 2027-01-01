@@ -3,7 +3,7 @@ description: "Vzor для телевизоров Samsung (Tizen): фильмы, 
 publish_to: 'none'
 
 # Also in tizen/tizen-manifest.xml: change both.
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: ^3.13.7
