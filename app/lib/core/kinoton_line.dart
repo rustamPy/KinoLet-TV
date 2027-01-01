@@ -202,34 +202,164 @@ class KinotonLine {
   bool _isNext(String url) => _next.values.any((l) => l.contains(url));
 
   /// How many pieces are kept ready ahead, read one by one: a TV's own player keeps little in
-  /// reserve, and the storage now and then lets a piece wait. Several at once came no faster on a
+  /// reserve, and the storage now and then lets a piece wait (5 of them, 27 s, were not enough). Several at once came no faster on a
   /// TV, and the one waited for came later (1.1). mpv has a reserve of its own.
   @visibleForTesting
-  static int ahead = Tizen.on ? 5 : 1;
+  static int ahead = Tizen.on ? tvAhead : 1;
+  static const tvAhead = 24;
+
+  /// The reserve of a TV in bytes, whichever comes first: about a minute of a heavy 1080p film, two of
+  /// a light one, and what was just watched, for a jump back.
+  static const _aheadBytes = 48 << 20, _behindBytes = 16 << 20;
 
   /// The pieces after the one the player is at, nearest first.
   void _fill(String of) {
     final l = _next[of] ?? const <String>[];
     if (l.any((u) => _coming[u]?.done == false)) return;
-    for (final u in l) {
-      if (_coming.containsKey(u)) continue;
-      // One that failed is asked for again by the player itself.
-      _pieceFor(u).bytes.then((_) => _fill(of), onError: (Object _) {}).ignore();
+    var held = 0;
+    for (final (i, u) in l.indexed) {
+      final had = _coming[u];
+      if (had != null) {
+        held += had.length;
+        continue;
+      }
+      // Room for one more of the same size.
+      if (i > 0 && held + held ~/ i > _aheadBytes) return;
+      _pieceFor(u).bytes.then((_) => _fill(of), onError: (Object _) {
+        // The player gets to it later than this: tried again meanwhile.
+        Timer(const Duration(seconds: 2), () => _fill(of));
+      }).ignore();
       return;
     }
   }
 
+  /// Where the player is about to jump: its pieces are on their way before it asks for them, and
+  /// nothing is read ahead of the place it leaves.
+  ({String of, List<String> pieces, DateTime at})? _wanted;
+  List<String> get _wantedNow {
+    final w = _wanted;
+    return w == null || DateTime.now().difference(w.at) > const Duration(seconds: 30) ? const [] : w.pieces;
+  }
+
+  /// The list behind [address] when it is one of this server's, else null.
+  String? _listOf(String address) {
+    final u = Uri.tryParse(address);
+    if (u == null || u.host != '127.0.0.1' || u.port != _server?.port) return null;
+    final seg = u.pathSegments;
+    if (seg.length != 3 || seg.first != 'h') return null;
+    final url = utf8.decode(base64Url.decode(seg[1]));
+    if (!_pieces.containsKey(url)) {
+      final f = _files[url];
+      if (f?.head == null) return null;
+      _readList(url, f!);
+    }
+    return url;
+  }
+
+  int _pieceAt(String url, Duration at) {
+    final starts = _starts[url] ?? const <double>[];
+    final t = at.inMilliseconds / 1000;
+    var i = 0;
+    while (i + 1 < starts.length && starts[i + 1] <= t) {
+      i++;
+    }
+    return i;
+  }
+
+  /// The player playing [address] goes to [at].
+  Future<void> expect(String address, Duration at) async {
+    final url = _listOf(address);
+    final all = _pieces[url] ?? const <String>[];
+    if (url == null || all.isEmpty) return;
+    final mine = _wanted = (of: url, pieces: all.skip(_pieceAt(url, at)).take(3).toList(), at: DateTime.now());
+    for (final u in mine.pieces) {
+      if (!identical(_wanted, mine)) return;
+      try {
+        await _pieceFor(u).bytes;
+      } catch (_) {
+        return; // the player asks for it itself
+      }
+    }
+  }
+
+  /// How far from [at] the film played by [address] is on this device already.
+  Duration readyUntil(String address, Duration at) {
+    final url = _listOf(address);
+    final all = _pieces[url] ?? const <String>[], starts = _starts[url] ?? const <double>[];
+    if (starts.length != all.length || all.isEmpty) return at;
+    var i = _pieceAt(url!, at);
+    if (_coming[all[i]]?.done != true) return at;
+    while (i + 1 < all.length && _coming[all[i + 1]]?.done == true) {
+      i++;
+    }
+    final end = i + 1 < starts.length ? Duration(milliseconds: (starts[i + 1] * 1000).round()) : at;
+    return end > at ? end : at;
+  }
+
+  /// The film was closed: its reserve is let go of.
+  void letGo() {
+    _wanted = null;
+    _next.clear();
+    _coming.removeWhere((_, p) => p.done && p.waiting == 0);
+  }
+
   _Piece _pieceFor(String url, {bool wait = false}) {
-    final had = _coming[url];
-    if (had != null) return had..waiting += wait ? 1 : 0;
+    final had = _coming.remove(url);
+    if (had != null) {
+      _coming[url] = had; // the latest used last
+      return had..waiting += wait ? 1 : 0;
+    }
     final p = _coming[url] = _Piece()..waiting = wait ? 1 : 0;
-        // Let go when nobody waits for it and it is no longer the next one (the player jumped).
-        p.bytes = _read(_File(url), 0, null, () => p.waiting == 0 && !_isNext(url)).then((x) => x.$1);
-        p.bytes.then((_) => p.done = true, onError: (Object _) {
-          if (identical(_coming[url], p)) _coming.remove(url);
-          return true;
-        }).ignore();
+    // Let go when nobody waits for it and it is no longer the next one (the player jumped).
+    bool gone() => p.waiting == 0 && !_isNext(url) && !_wantedNow.contains(url);
+    p.bytes = _read(_File(url), 0, null, gone, p).then((x) => x.$1);
+    p.bytes.then((b) => p.finish(b), onError: (Object _) {
+      p.fail();
+      if (identical(_coming[url], p)) _coming.remove(url);
+    }).ignore();
     return p;
+  }
+
+  /// What is waited for and what comes next stays in memory, and on a TV what was just watched.
+  void _tidy(String now) {
+    var behind = ahead > 1 ? _behindBytes : 0;
+    final keep = _wantedNow;
+    for (final e in _coming.entries.toList().reversed) {
+      final p = e.value;
+      if (!p.done || p.waiting > 0 || e.key == now || _isNext(e.key) || keep.contains(e.key)) continue;
+      behind -= p.length;
+      if (behind < 0) _coming.remove(e.key);
+    }
+  }
+
+  /// When each piece of a list begins, in seconds.
+  final _starts = <String, List<double>>{};
+
+  /// The list with this server's addresses for its pieces, which are noted with their places.
+  List<String> _readList(String url, _File f) {
+    final base = f.at ?? Uri.parse(url);
+    final pieces = <String>[], starts = <double>[];
+    var at = 0.0, long = 0.0;
+    final out = [
+      for (final l in const LineSplitter().convert(utf8.decode(f.head!, allowMalformed: true)))
+        if (l.trim().isEmpty || l.startsWith('#')) () {
+          if (l.startsWith('#EXTINF:')) long = double.tryParse(l.substring(8).split(',').first.trim()) ?? 0;
+          return l;
+        }() else () {
+          // "./1080.mp4:hls:seg-1…": a colon in it, so not to be read as a link of its own.
+          final u = '${base.resolve(l.trim().startsWith('http') || l.contains('/') ? l.trim() : './${l.trim()}')}';
+          pieces.add(u);
+          starts.add(at);
+          at += long;
+          return _pieceAddress(u, 'piece.ts', url);
+        }(),
+    ];
+    _pieces.remove(url);
+    _pieces[url] = pieces;
+    _starts[url] = starts;
+    if (_pieces.length > 4) _starts.remove(_pieces.keys.first);
+    if (_pieces.length > 4) _pieces.remove(_pieces.keys.first);
+    return out;
   }
 
   /// The list for the player, or one of its pieces; the piece after it is fetched meanwhile.
@@ -238,19 +368,7 @@ class KinotonLine {
     if (Uri.parse(url).path.endsWith('.m3u8')) {
       final f = _file(url);
       f.head ??= (await _read(f, 0, null)).$1;
-      final base = f.at ?? Uri.parse(url);
-      final pieces = <String>[];
-      final body = utf8.encode([
-        for (final l in const LineSplitter().convert(utf8.decode(f.head!, allowMalformed: true)))
-          if (l.trim().isEmpty || l.startsWith('#')) l else () {
-            // "./1080.mp4:hls:seg-1…": a colon in it, so not to be read as a link of its own.
-            final u = '${base.resolve(l.trim().startsWith('http') || l.contains('/') ? l.trim() : './${l.trim()}')}';
-            pieces.add(u);
-            return _pieceAddress(u, 'piece.ts', url);
-          }(),
-      ].join('\n'));
-      _pieces[url] = pieces;
-      if (_pieces.length > 4) _pieces.remove(_pieces.keys.first);
+      final body = utf8.encode(_readList(url, f).join('\n'));
       res.headers.contentType = ContentType('application', 'vnd.apple.mpegurl');
       res.headers.contentLength = body.length;
       res.add(body);
@@ -262,11 +380,14 @@ class KinotonLine {
     if (next.isEmpty) {
       _next.remove(of);
     } else {
+      // A TV plays one film at a time: the reserve is this one's.
+      if (ahead > 1) _next.clear();
       _next[of] = next;
     }
+    if (_wantedNow.contains(url)) _wanted = null; // there now
     final p = _pieceFor(url, wait: true);
     void onward() {
-      if (identical(_next[of], next)) _fill(of);
+      if (identical(_next[of], next) && _wantedNow.isEmpty) _fill(of);
     }
     // Its own connection from here on, to know when the player has gone (it jumped).
     // ffmpeg asks "from byte 0", and after a break from where it stood.
@@ -281,29 +402,49 @@ class KinotonLine {
       final sock = await res.detachSocket(writeHeaders: false);
       sock.listen((_) {}, onError: (Object _) => done(), onDone: done, cancelOnError: true);
       sock.done.then((_) => done(), onError: (Object _) => done()).ignore();
+      var begun = false;
       try {
-        final bytes = await p.bytes;
-        onward();
-        final part = from > 0 && from < bytes.length ? Uint8List.sublistView(bytes, from) : bytes;
-        final head = part.length == bytes.length
+        p.bytes.then((_) => onward(), onError: (Object _) {}).ignore();
+        // Passed on as it comes: waited for whole, a 1080p piece held the picture back for seconds.
+        while (p.due < 0 && !p.over) {
+          await p.more;
+        }
+        if (p.due < 0) await p.bytes; // failed, or came without its length told
+        final total = p.done ? p.length : p.due;
+        var pos = from > 0 && from < total ? from : 0;
+        final head = pos == 0
             ? 'HTTP/1.1 200 OK\r\n'
-            : 'HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $from-${bytes.length - 1}/${bytes.length}\r\n';
-        sock.add(utf8.encode('${head}Content-Type: video/mp2t\r\nContent-Length: ${part.length}\r\nConnection: close\r\n\r\n'));
-        await sock.addStream(Stream.value(part));
+            : 'HTTP/1.1 206 Partial Content\r\nContent-Range: bytes $pos-${total - 1}/$total\r\n';
+        while (p.length <= pos && !p.over) {
+          await p.more;
+        }
+        if (!p.done && p.over) await p.bytes;
+        sock.add(utf8.encode('${head}Content-Type: video/mp2t\r\nContent-Length: ${total - pos}\r\nConnection: close\r\n\r\n'));
+        begun = true;
+        while (pos < total && waits) {
+          final part = p.from(pos);
+          if (part.isEmpty) {
+            if (p.over) await p.bytes;
+            await p.more;
+            continue;
+          }
+          await sock.addStream(Stream.value(part));
+          pos += part.length;
+        }
         await sock.flush();
         await sock.close();
       } catch (e) {
         if (waits) {
           Diag.log('kinoton', 'piece-failed', {'n': i, 'error': '$e'});
-          sock.add(utf8.encode('HTTP/1.1 504 Gateway Timeout\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'));
+          // Begun, it is cut short: fewer bytes than promised say so.
+          if (!begun) sock.add(utf8.encode('HTTP/1.1 504 Gateway Timeout\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'));
           await sock.flush().catchError((Object _) {});
         }
         sock.destroy();
       }
     } finally {
       done();
-      // Only what is waited for and what comes next stays in memory.
-      _coming.removeWhere((u, x) => x.done && x.waiting == 0 && u != url && !_isNext(u));
+      _tidy(url);
     }
   }
 
@@ -347,7 +488,7 @@ class KinotonLine {
   }
 
   /// Bytes [a]..[b] of [f] (fewer at its end) and its whole size; all of it when [b] is null.
-  Future<(Uint8List, int)> _read(_File f, int a, int? b, [bool Function()? gone]) async {
+  Future<(Uint8List, int)> _read(_File f, int a, int? b, [bool Function()? gone, _Piece? into]) async {
     final quiet = _quietAt != null && DateTime.now().difference(_quietAt!) < const Duration(minutes: 5);
     var until = DateTime.now().add(f.head != null || dialer != null ? patience : quiet ? _again : _firstContact);
     Object last = TimeoutException('KINOGO');
@@ -400,7 +541,10 @@ class KinotonLine {
           Diag.log('kinoton', 'sent-on', {'from': u.host, 'to': f.at!.host, 'ms': Diag.ms(got)});
           continue;
         }
-        if (b == null && ranged && r.statusCode == HttpStatus.ok) out.clear(); // it gives no parts
+        if (b == null && ranged && r.statusCode == HttpStatus.ok) {
+          out.clear(); // it gives no parts
+          into?.restart();
+        }
         if (r.statusCode != HttpStatus.partialContent && !(b == null && r.statusCode == HttpStatus.ok)) {
           // Not a server's bad moment but its answer: the link is old, or from another address.
           if (r.statusCode < 500) throw _Refused(r.statusCode);
@@ -408,12 +552,14 @@ class KinotonLine {
         }
         final total = int.tryParse('${r.headers.value(HttpHeaders.contentRangeHeader)}'.split('/').last) ?? 0;
         final due = r.contentLength < 0 ? -1 : out.length + r.contentLength;
+        if (due >= 0) into?.due = due;
         // Every connection standing still after exactly 16 KB: something on the way (some VPNs')
         // lets no more through to this server, however often it is tried (26.12).
         onLine = 0;
         await for (final x in _stalling(r, () => onLine! < 20000 ? 4 : 6)) {
           onLine = onLine! + x.length;
           out.add(x);
+          into?.add(x);
           received += x.length;
         }
         if (b == null ? out.isEmpty || due >= 0 && out.length != due : total <= 0 || out.length != min(b + 1, total) - a) throw const HttpException('cut short');
@@ -537,10 +683,69 @@ class _Refused implements Exception {
   String toString() => 'HTTP $status';
 }
 
+/// A piece on its way or come whole, readable from any place as it comes.
 class _Piece {
   late final Future<Uint8List> bytes;
   int waiting = 0;
-  bool done = false;
+
+  /// Its whole length, once told.
+  int due = -1;
+  bool over = false;
+  Uint8List? _whole;
+  final _parts = <List<int>>[];
+  int _got = 0;
+  Completer<void> _news = Completer();
+
+  bool get done => _whole != null;
+  int get length => _whole?.length ?? _got;
+
+  /// Something came, or nothing more will.
+  Future<void> get more => over ? Future.value() : _news.future;
+
+  void _tell() {
+    final c = _news;
+    _news = Completer();
+    c.complete();
+  }
+
+  void add(List<int> x) {
+    _parts.add(x);
+    _got += x.length;
+    _tell();
+  }
+
+  /// It is being sent from its beginning again: the same bytes, so readers wait where they are.
+  void restart() {
+    _parts.clear();
+    _got = 0;
+  }
+
+  void finish(Uint8List b) {
+    _whole = b;
+    due = b.length;
+    over = true;
+    restart();
+    _tell();
+  }
+
+  void fail() {
+    over = true;
+    _tell();
+  }
+
+  /// What is here from [pos] on; empty when nothing yet.
+  Uint8List from(int pos) {
+    final w = _whole;
+    if (w != null) return Uint8List.sublistView(w, pos);
+    if (pos >= _got) return Uint8List(0);
+    final out = BytesBuilder(copy: false);
+    var at = 0;
+    for (final x in _parts) {
+      if (at + x.length > pos) out.add(at >= pos ? x : x.sublist(pos - at));
+      at += x.length;
+    }
+    return out.takeBytes();
+  }
 }
 
 class _File {

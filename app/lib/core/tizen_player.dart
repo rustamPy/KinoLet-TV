@@ -7,6 +7,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart' as tv;
 
 import 'diag.dart';
+import 'kinoton_line.dart';
 import 'subtitle_lines.dart';
 
 /// Samsung TVs: the TV's own player behind media_kit's [Player], so the player screen stays one for
@@ -141,6 +142,8 @@ class TizenPlayer extends PlatformPlayer {
     }
     _opens++;
     _playing(false);
+    _soon?.cancel();
+    KinotonLine.shared.letGo();
     unawaited(_inTurn(_letGo));
   }
 
@@ -153,7 +156,28 @@ class TizenPlayer extends PlatformPlayer {
     unawaited(_load(media, ++_opens));
   }
 
+  Timer? _soon;
+
+  /// The pieces of the place the film goes to, asked for before the TV does.
+  void _expect(Duration at, {Duration after = Duration.zero}) {
+    _soon?.cancel();
+    final uri = _media?.uri;
+    if (uri != null) _soon = Timer(after, () => unawaited(KinotonLine.shared.expect(uri, at)));
+  }
+
+  /// How much is loaded, for the line under the film: the TV tells nothing of it.
+  void _loaded(Duration p) {
+    final uri = _media?.uri;
+    if (uri == null) return;
+    final to = KinotonLine.shared.readyUntil(uri, p);
+    if (to == state.buffer) return;
+    state = state.copyWith(buffer: to);
+    _tell(bufferController, to);
+  }
+
   Future<void> _load(Media media, int mine) async {
+    final from = _startAt;
+    if (from != null) _expect(from);
     await _inTurn(() async {
       await _letGo();
       if (_gone || mine != _opens) return;
@@ -257,7 +281,10 @@ class TizenPlayer extends PlatformPlayer {
     try {
       final p = await _tv.getPosition(id);
       // Asked before a jump, answered after it: that is the old place.
-      if (mine == _opens && !_gone && _jumping == null && state.playing) _position(p);
+      if (mine == _opens && !_gone && _jumping == null && state.playing) {
+        _position(p);
+        _loaded(p);
+      }
     } catch (_) {
       // Between states the player has no place to tell.
     } finally {
@@ -315,6 +342,8 @@ class TizenPlayer extends PlatformPlayer {
     _asleep = false;
     _playing(false);
     _buffering(false);
+    _soon?.cancel();
+    KinotonLine.shared.letGo();
     await _inTurn(_letGo);
   }
 
@@ -331,6 +360,8 @@ class TizenPlayer extends PlatformPlayer {
       _tick();
     }
     _position(duration);
+    _loaded(duration);
+    _expect(duration, after: const Duration(milliseconds: 150)); // the arrow is held: only its last place
     _want = duration;
     final now = _jumping;
     if (now != null) return now;
@@ -499,6 +530,8 @@ class TizenPlayer extends PlatformPlayer {
     if (_gone) return;
     _gone = true;
     _opens++;
+    _soon?.cancel();
+    KinotonLine.shared.letGo();
     _life.dispose();
     await _inTurn(_letGo);
     await super.dispose();
