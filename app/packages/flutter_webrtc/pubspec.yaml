@@ -27,16 +27,5 @@ dev_dependencies:
 flutter:
   plugin:
     platforms:
-      android:
-        package: com.cloudwebrtc.webrtc
-        pluginClass: FlutterWebRTCPlugin
-      ios:
-        pluginClass: FlutterWebRTCPlugin
       macos:
-        pluginClass: FlutterWebRTCPlugin
-      windows:
-        pluginClass: FlutterWebRTCPlugin
-      linux:
-        pluginClass: FlutterWebRTCPlugin
-      elinux:
         pluginClass: FlutterWebRTCPlugin
