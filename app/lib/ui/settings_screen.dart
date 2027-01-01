@@ -7,6 +7,7 @@ import '../core/profile.dart';
 import 'glow.dart';
 import 'age_gate.dart';
 import 'avatar.dart';
+import '../core/premium.dart';
 import '../core/settings.dart';
 import '../core/providers/site_provider.dart';
 import '../core/transfer.dart';
@@ -294,6 +295,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   onChanged: st.setSite,
                 ),
               ),
+              if (Premium.here)
+                SwitchListTile(
+                  secondary: _icon(CupertinoIcons.star_fill),
+                  title: const Text('Скрыть Premium'),
+                  subtitle: const Text('Не показывать в списках и поиске видео HDRezka, для которых нужна подписка',
+                      style: TextStyle(color: AppColors.secondary, fontSize: 12)),
+                  value: Premium.shared.hide,
+                  onChanged: (v) => setState(() => Premium.shared.setHide(v)),
+                ),
             ]),
             _section('Плеер', [
               ListTile(

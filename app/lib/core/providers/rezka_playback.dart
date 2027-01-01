@@ -88,6 +88,22 @@ class RezkaPlayback {
     return {'id': call[2], 'series': series, 'voices': voices};
   }
 
+  /// Whether a title's page has voices only for the site's paying viewers; null when it doesn't
+  /// tell. By its text alone: read as a document each would take a TV a good while. The voices
+  /// are list items on some pages and links in them on others.
+  static bool? paid(String page) {
+    final voices = [for (final m in RegExp(r'<[a-z]+\s[^>]*b-translator__item[^>]*>').allMatches(page)) m[0]!];
+    return voices.isEmpty ? null : voices.every((v) => v.contains('b-prem_translator'));
+  }
+
+  /// The question about the only voice of a page that names none: its answer tells whether it is
+  /// paid. Null on a page without a player (not out yet).
+  static Map<String, String>? only(String page) {
+    final m = RegExp(r'initCDN(Movies|Series)Events\(\s*(\d+)\s*,\s*(\d+)').firstMatch(page);
+    if (m == null) return null;
+    return {'id': m[2]!, 'translator_id': m[3]!, 'action': m[1] == 'Series' ? 'get_episodes' : 'get_movie'};
+  }
+
   static List<String> episodeIds(Node doc) {
     final ids = <String>{};
     final items = doc is Document

@@ -28,6 +28,7 @@ import 'core/site.dart';
 import 'core/transfer.dart';
 import 'core/party.dart';
 import 'core/posters.dart';
+import 'core/premium.dart';
 import 'core/settings.dart';
 import 'core/open_files.dart';
 import 'core/updater.dart';
@@ -102,6 +103,7 @@ Future<void> main(List<String> args) async {
   await TransferServer.shared.init();
   await Profile.shared.load(); // after Settings (the nick) and Account (the session)
   await Posters.load();
+  await Premium.shared.load();
   DetailCache.load(); // titles seen before open at once; not waited for
   // Room for a few screens of covers in memory, so scrolling back doesn't load them again.
   PaintingBinding.instance.imageCache
@@ -504,7 +506,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
         _leave();
       },
       child: ListenableBuilder(
-        listenable: Listenable.merge([DownloadCenter.shared, Updater.shared, Account.shared]),
+        listenable: Listenable.merge([DownloadCenter.shared, Updater.shared, Account.shared, Premium.shared]),
         builder: (context, _) {
           final active = DownloadCenter.shared.activeCount;
           Widget icon(int i, bool sel) {
@@ -531,9 +533,13 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
                     SideRail(
                       scope: _rail,
                       onKey: (_, e) => _edgeKey(e, left: false),
-                      items: [for (final i in shown) (icon: icon(i, i == tab), label: dest[i].$3)],
+                      items: [
+                        for (final i in shown) (icon: icon(i, i == tab), label: dest[i].$3),
+                        if (Premium.here) premiumItem(),
+                      ],
                       at: shown.indexOf(tab),
                       onSelect: (i) {
+                        if (i >= shown.length) return Premium.shared.setHide(!Premium.shared.hide);
                         select(shown[i]);
                         if (Orientation2.tv) _toPage();
                       },

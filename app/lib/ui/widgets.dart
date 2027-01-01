@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../core/diag.dart';
 import '../core/models.dart';
 import '../core/posters.dart';
+import '../core/premium.dart';
 import '../core/settings.dart';
 import '../core/site.dart';
 import 'art.dart';
@@ -351,7 +352,14 @@ class PosterFace extends StatelessWidget {
         child: Stack(fit: StackFit.expand, children: [
           NetImage(item.poster, fallback: item.thumb),
           cardShade,
-          Positioned(left: 7, top: 7, child: RatingBadge(item.kp)),
+          Positioned(
+            left: 7,
+            top: 7,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 6, children: [
+              if (Premium.isRezka(item.url)) PremiumStar(item.url),
+              RatingBadge(item.kp),
+            ]),
+          ),
           Positioned(
             right: 7,
             top: 7,
@@ -375,6 +383,71 @@ class PosterFace extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The star on a title that needs HDRezka's subscription.
+class PremiumStar extends StatefulWidget {
+  const PremiumStar(this.url, {super.key});
+  final String url;
+
+  @override
+  State<PremiumStar> createState() => _PremiumStarState();
+}
+
+class _PremiumStarState extends State<PremiumStar> {
+  @override
+  void initState() {
+    super.initState();
+    Premium.shared.ask(widget.url);
+  }
+
+  @override
+  void didUpdateWidget(PremiumStar old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) Premium.shared.ask(widget.url);
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Premium.shared,
+        builder: (_, _) => Premium.shared.paid(widget.url) != true
+            ? const SizedBox.shrink()
+            : Semantics(
+                label: 'Нужна подписка Premium',
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: const BoxDecoration(color: K.amber, shape: BoxShape.circle),
+                  child: const Icon(CupertinoIcons.star_fill, size: 17, color: K.ink),
+                ),
+              ),
+      );
+}
+
+/// Hides HDRezka's paid titles from the lists and the search, or shows them again.
+class PremiumChip extends StatelessWidget {
+  const PremiumChip({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Premium.shared,
+        builder: (_, _) => FilterChip(
+          avatar: const Icon(CupertinoIcons.star_fill, size: 14, color: K.amber),
+          label: const Text('Скрыть Premium'),
+          selected: Premium.shared.hide,
+          showCheckmark: false,
+          onSelected: Premium.shared.setHide,
+        ),
+      );
+}
+
+/// The same button in the menu at the left.
+({Widget icon, String label}) premiumItem() {
+  final hidden = Premium.shared.hide;
+  return (
+    icon: Icon(hidden ? CupertinoIcons.star_slash : CupertinoIcons.star_fill),
+    label: !Orientation2.tv ? 'Premium' : hidden ? 'Вернуть Premium' : 'Скрыть Premium',
+  );
 }
 
 class SectionHeader extends StatelessWidget {
@@ -439,7 +512,12 @@ class PosterRow extends StatelessWidget {
   final double? width;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Premium.shared,
+        builder: (context, _) => _row(context, Premium.shared.shown(items), loading || Premium.shared.waiting(items)),
+      );
+
+  Widget _row(BuildContext context, List<MediaItem> items, bool loading) {
     final width = this.width ?? (wideLayout(context) ? 150 : 118), h = width * 1.5;
     if (items.isEmpty && loading) {
       return SizedBox(
@@ -559,7 +637,21 @@ class _PagedGridState extends State<PagedGrid> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Premium.shared,
+        builder: (context, _) {
+          final shown = Premium.shared.shown(items), waiting = Premium.shared.waiting(items);
+          // With the paid ones gone too few are left to scroll by: the next page at once.
+          if (shown.length < 18 && shown.length < items.length && !waiting && !loading && more && error == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _next();
+            });
+          }
+          return _grid(context, shown, loading || waiting);
+        },
+      );
+
+  Widget _grid(BuildContext context, List<MediaItem> items, bool loading) {
     if (items.isEmpty && error != null) return ErrorView(error!, onRetry: _next);
     if (items.isEmpty && !loading) return const EmptyView(icon: CupertinoIcons.search, title: 'Ничего не найдено');
     return NotificationListener<ScrollNotification>(
@@ -685,6 +777,7 @@ class _SectionScreenState extends State<SectionScreen> {
       appBar: AppBar(
         title: Text(widget.title),
         actions: [
+          if (Premium.here) const Padding(padding: EdgeInsets.only(right: 12), child: PremiumChip()),
           if (SiteClient.canSort)
             PopupMenuButton<SiteSort>(
               tooltip: 'Сортировка',

@@ -13,6 +13,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vzor/core/detail_cache.dart';
 import 'package:vzor/core/library.dart';
 import 'package:vzor/core/phone_login.dart';
+import 'package:vzor/core/premium.dart';
+import 'package:vzor/core/settings.dart';
+import 'package:vzor/core/providers/site_provider.dart';
 import 'package:vzor/main.dart';
 import 'package:vzor/ui/detail.dart';
 import 'package:vzor/ui/home.dart';
@@ -282,6 +285,47 @@ void main() {
     await t.back();
     expect(find.text('Главное сегодня'), findsOneWidget);
     expect(t.takeException(), isNull);
+    await t.close();
+  });
+
+  _walk('HDRezka: paid titles have a star, and the menu button hides them', (t) async {
+    final p = Premium.shared, was = p.look;
+    p.pace = const Duration(milliseconds: 20);
+    String url(int i) => 'https://rezka.ag/films/drama/${1000 + i}-film-2026.html';
+    p.look = (u) async => int.parse(RegExp(r'/(\d+)-').firstMatch(u)![1]!) % 3 == 1; // 1000, 1003…
+    Settings.shared.site = SiteProvider.rezka;
+    addTearDown(() {
+      p.look = was;
+      Settings.shared.site = SiteProvider.kinogo;
+    });
+    File('${_dir.path}/Vzor/${SiteProvider.rezka.cacheKey('home_flutter')}.json').writeAsStringSync(jsonEncode({
+      'latest': [for (var i = 0; i < 12; i++) {..._item(i), 'url': url(i)}],
+    }));
+    await t.open();
+    List<TvShelf> shelves() => t.widget<TvHome>(find.byType(TvHome)).shelves;
+    TvShelf latest() => shelves().firstWhere((s) => s.title == 'Новинки на сайте');
+    expect(latest().items, hasLength(12));
+    expect([for (var i = 0; i < 4; i++) p.paid(url(i))], [true, false, false, true]);
+    for (var i = 0; i < 6 && find.text('1 из 12').evaluate().isEmpty; i++) {
+      await t.remote([down]);
+    }
+    expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Нужна подписка Premium'), findsWidgets);
+    await t.shot('tv-premium');
+    // Left to the menu, down to its last item.
+    for (var i = 0; i < 12 && !_railHas(t); i++) {
+      await t.remote([left], then: 100);
+    }
+    expect(_railHas(t), isTrue);
+    await t.remote([for (var i = 0; i < 8; i++) down]);
+    await t.shot('tv-premium-menu');
+    await t.remote([ok]);
+    expect(p.hide, isTrue);
+    expect(find.text('Вернуть Premium'), findsOneWidget);
+    expect([for (final m in latest().items) m.url], [for (var i = 0; i < 12; i++) if (i % 3 != 0) url(i)]);
+    expect(_railHas(t), isTrue);
+    await t.remote([ok]);
+    expect(p.hide, isFalse);
+    expect(latest().items, hasLength(12));
     await t.close();
   });
 

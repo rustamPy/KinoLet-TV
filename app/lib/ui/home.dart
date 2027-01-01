@@ -9,6 +9,7 @@ import '../core/detail_cache.dart';
 import '../core/models.dart';
 import '../core/pictures.dart';
 import '../core/posters.dart';
+import '../core/premium.dart';
 import '../core/site.dart';
 import '../core/suggest.dart';
 import 'library_screen.dart';
@@ -53,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _choose(first: true);
     WatchHistory.shared.addListener(_changed);
     Library.shared.addListener(_changed);
+    Premium.shared.addListener(_premium);
     _load();
   }
 
@@ -60,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> {
   void dispose() {
     WatchHistory.shared.removeListener(_changed);
     Library.shared.removeListener(_changed);
+    Premium.shared.removeListener(_premium);
     _choice?.cancel();
     _again?.cancel();
     super.dispose();
@@ -81,7 +84,9 @@ class _HomeScreenState extends State<HomeScreen> {
         if (mounted) setState(_choose);
       });
 
-  List<MediaItem> get _top => [..._first, ...carousel];
+  List<MediaItem> get _top => [for (final m in [..._first, ...carousel]) if (!Premium.shared.hide || Premium.shared.paid(m.url) != true) m];
+
+  void _premium() => mounted ? setState(() {}) : null;
 
   void _restore() {
     final j = DiskStore.load(SiteClient.provider.cacheKey('home_flutter'));
@@ -187,14 +192,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 listenable: Listenable.merge([WatchHistory.shared, Posters.changed]),
                 builder: (context, _) {
                   final h = WatchHistory.shared.entries;
+                  final own = this.own, p = Premium.shared;
+                  // Nothing but paid titles on it: no shelf.
+                  bool any(List<MediaItem> x) => p.shown(x).isNotEmpty || p.waiting(x);
                   return TvHome(featured: _top, shelves: [
                     if (h.isNotEmpty) TvShelf('Продолжить просмотр', watched: h.take(15).toList(), onAll: _openHistory),
-                    if (own.forYou.isNotEmpty) TvShelf('Для тебя', items: own.forYou),
-                    if (own.newFilms.isNotEmpty) TvShelf('Новое кино', items: own.newFilms),
-                    if (own.to case final m?) TvShelf('Похоже на «${m.title}»', items: own.similar),
-                    if (latest.isNotEmpty || loading) TvShelf('Новинки на сайте', items: latest),
+                    if (any(own.forYou)) TvShelf('Для тебя', items: Premium.shared.shown(own.forYou)),
+                    if (any(own.newFilms)) TvShelf('Новое кино', items: Premium.shared.shown(own.newFilms)),
+                    if (own.to case final m?) TvShelf('Похоже на «${m.title}»', items: Premium.shared.shown(own.similar)),
+                    if (latest.isNotEmpty || loading) TvShelf('Новинки на сайте', items: Premium.shared.shown(latest)),
                     for (final r in rows)
-                      if (r.items.isNotEmpty || loading) TvShelf(r.title, items: r.items, onAll: () => _openCategory(r.title, r.path)),
+                      if (any(r.items) || loading) TvShelf(r.title, items: Premium.shared.shown(r.items), onAll: () => _openCategory(r.title, r.path)),
                   ]);
                 }),
       );

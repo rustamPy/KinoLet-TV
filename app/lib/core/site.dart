@@ -17,6 +17,7 @@ import 'providers/site_provider.dart';
 import 'providers/rezka_playback.dart';
 import 'settings.dart';
 import 'posters.dart';
+import 'premium.dart';
 import 'tizen.dart';
 import 'tizen_tabs.dart';
 
@@ -164,6 +165,19 @@ class SiteClient {
     } finally {
       unawaited(l.rest().whenComplete(() => _release(l)));
     }
+  }
+
+  /// Whether HDRezka's title at [url] is for its paying viewers only. Gives way to an opened title.
+  Future<bool?> rezkaPaid(String url) async {
+    while (_urgent > 0) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    final page = hasWebView ? await _viaWebView(url, quiet: true) : await _viaLinux(url, quiet: true);
+    if (!page.contains('b-post__title')) return null;
+    final paid = RezkaPlayback.paid(page), only = paid == null ? RezkaPlayback.only(page) : null;
+    if (only == null) return paid ?? false;
+    final n = (await rezka(only))['premium_content'];
+    return n == 1 || n == '1' || n == true;
   }
 
   /// HDRezka's player service, asked as its page asks it: for a voice's episodes or a video's links.
@@ -347,6 +361,9 @@ class SiteClient {
       }
       final data = SiteProvider.forUrl(url).parse(text, url);
       Diag.log('site', 'page', {'path': Uri.parse(url).path, 'cards': data.cards.length, if (urgent) 'urgent': true, 'ms': Diag.ms(started)});
+      if (data.detail != null && Premium.isRezka(url)) {
+        if (RezkaPlayback.paid(text) case final paid?) Premium.shared.note(url, paid);
+      }
       // An empty page (the site under load, a page cut short) is not kept: it stood for 15 min.
       if (data.cards.isNotEmpty || data.detail != null) _cache[key] = (DateTime.now(), data);
       return data;

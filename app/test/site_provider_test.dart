@@ -161,4 +161,20 @@ void main() {
     final paid = PlayerTab(name: 'HDRezka', source: 'rezka', url: tab.url, rezka: {'id': '1', 'series': false, 'voices': []});
     await expectLater(RezkaPlayback.content(paid, '', none), throwsA(isA<SiteError>()));
   });
+
+  test('a Rezka page tells whether every voice is a paid one', () {
+    String a(String more, {bool link = true}) => link
+        ? '<li><a title="x" class="b-translator__items$more" data-translator_id="1">x</a><a class="b-translator__item$more" data-translator_id="1">x</a></li>'
+        : '<li title="x" class="b-translator__item$more" data-translator_id="1">x</li>';
+    const paid = ' b-prem_translator';
+    for (final link in [true, false]) {
+      expect(RezkaPlayback.paid('${a('$paid active', link: link)}${a(paid, link: link)}'), isTrue);
+      expect(RezkaPlayback.paid('${a('$paid active', link: link)}${a('', link: link)}'), isFalse);
+    }
+    // One voice, not named: its own answer tells. The call's last "true" is not about money.
+    const one = "sof.tv.initCDNMoviesEvents(834, 110, 0, 1, false, 'rezka.ag', false, true, {});";
+    expect(RezkaPlayback.paid(one), isNull);
+    expect(RezkaPlayback.only(one), {'id': '834', 'translator_id': '110', 'action': 'get_movie'});
+    expect(RezkaPlayback.only('<h1 class="b-post__title">Скоро</h1>'), isNull);
+  });
 }

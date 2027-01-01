@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/premium.dart';
 import '../core/site.dart';
 import '../core/search.dart';
 import 'ai_screen.dart';
@@ -171,6 +172,7 @@ class _SearchScreenState extends State<SearchScreen> {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
         children: [
+          if (Premium.here) const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: PremiumChip()),
           for (final k in SearchKind.values)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
