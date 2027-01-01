@@ -319,6 +319,7 @@ class SiteError implements Exception {
       'На этом устройстве старая версия Android System WebView, страницы в ней не открываются. Обнови её в Google Play и перезапусти Vzor.');
   static const noStream = SiteError('Ни один плеер сейчас не отдаёт видео');
   static const blocked = SiteError('Сайт не пропускает запрос');
+  static const busy = SiteError('HDRezka сейчас не отвечает: слишком много запросов. Подожди минуту и попробуй ещё раз.');
   static const refused = SiteError('Плеер не пускает запрос. Если включён VPN, выключи его или пусти через него сайты плееров напрямую');
   static const filmClosed = SiteError('ACDN на время закрыл доступ к этому фильму. Попробуй позже или выбери другой плеер');
   static const challenge = SiteError('Сайт просит проверку, что ты не робот');

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'diag.dart';
 import 'models.dart';
+import 'premium.dart';
 import 'site.dart';
 
 /// What to look for, picked under the search field or typed into it ("аниме наруто").
@@ -69,7 +70,7 @@ class SmartSearch {
   int _site = 1;
   bool _more = true;
 
-  static const _maxTries = 14;
+  static int get _maxTries => Premium.here ? 4 : 14; // HDRezka shuts out those who ask a lot
 
   /// At most this many site pages are read for one page here (a kind can leave a page empty).
   static const _pagesPerLoad = 4;
@@ -84,7 +85,7 @@ class SmartSearch {
       final main = await _collect(v);
       // The same query with near words in it: their first results after the typed ones.
       final extra = <MediaItem>[];
-      final near = {...nearVariants(v), ...synonymVariants(v).reversed}.where((s) => s != v).take(5);
+      final near = {...nearVariants(v), ...synonymVariants(v).reversed}.where((s) => s != v).take(Premium.here ? 1 : 5);
       final found = await Future.wait([
         for (final s in near) SiteClient.shared.search(s, 1).then((r) => r.cards).catchError((_) => <MediaItem>[]),
       ]);

@@ -143,7 +143,8 @@ class _HomeScreenState extends State<HomeScreen> {
       final wait = Duration(seconds: _tries < 4 ? 5 << _tries : 60);
       _tries++;
       _again = Timer(wait, () {
-        if (mounted) _load(force: true, quiet: true);
+        // Only what is missing: the pages that came are kept.
+        if (mounted) _load(quiet: true);
       });
     } else {
       _tries = 0;

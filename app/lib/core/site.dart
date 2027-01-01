@@ -14,6 +14,7 @@ import 'net.dart';
 import 'site_relay.dart';
 import 'parser.dart';
 import 'providers/site_provider.dart';
+import 'providers/rezka_gate.dart';
 import 'providers/rezka_playback.dart';
 import 'settings.dart';
 import 'posters.dart';
@@ -172,16 +173,27 @@ class SiteClient {
     while (_urgent > 0) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
-    final page = hasWebView ? await _viaWebView(url, quiet: true) : await _viaLinux(url, quiet: true);
+    final page = await RezkaGate.shared.run(
+        RezkaNeed.idle, () async => _whole(hasWebView ? await _viaWebView(url, quiet: true) : await _viaLinux(url, quiet: true)));
     if (!page.contains('b-post__title')) return null;
     final paid = RezkaPlayback.paid(page), only = paid == null ? RezkaPlayback.only(page) : null;
     if (only == null) return paid ?? false;
-    final n = (await rezka(only))['premium_content'];
+    final n = (await rezka(only, need: RezkaNeed.idle))['premium_content'];
     return n == 1 || n == '1' || n == true;
   }
 
   /// HDRezka's player service, asked as its page asks it: for a voice's episodes or a video's links.
-  Future<Map> rezka(Map<String, String> form) async {
+  Future<Map> rezka(Map<String, String> form, {RezkaNeed need = RezkaNeed.play}) =>
+      RezkaGate.shared.run(need, () => _rezka(form));
+
+  /// Not 503: its check for robots comes with it, and a browser passes that.
+  static bool _busy(int status) => status == 429 || status == 500 || status == 502 || status == 504;
+
+  /// Every page of HDRezka has its own class names in it; an empty one or a few words instead is its
+  /// refusal. Read as a page with nothing found, it was asked again and again.
+  static String _whole(String page) => page.contains(RegExp(r'class="b-[a-z]')) ? page : throw SiteError.busy;
+
+  Future<Map> _rezka(Map<String, String> form) async {
     const home = RezkaPlayback.base, url = '$home/ajax/get_cdn_series/';
     try {
       final r = await Net.post(url, body: Uri(queryParameters: form).query, headers: {
@@ -194,6 +206,9 @@ class SiteClient {
       });
       if (r.status == 200) return RezkaPlayback.decode(r.body);
       Diag.log('site', 'rezka-refused', {'status': r.status});
+      if (_busy(r.status)) throw SiteError.busy;
+    } on SiteError {
+      rethrow;
     } catch (e) {
       Diag.log('site', 'rezka-failed', {'error': '$e'});
     }
@@ -321,11 +336,17 @@ class SiteClient {
     // The page may have come meanwhile (the opened title was this very one).
     final now = _cache[url];
     if (now != null && DateTime.now().difference(now.$1) < maxAge) return now.$2;
+    // The same page is on its way (a cover wanted it, and now the title is opened).
+    final coming = _coming[url];
+    if (coming != null && (!urgent || coming.$2)) return coming.$1;
     _running++;
     if (urgent) _urgent++;
+    final load = _load(url, url, quiet: quiet, urgent: urgent);
+    _coming[url] = (load, urgent);
     try {
-      return await _load(url, url, quiet: quiet, urgent: urgent);
+      return await load;
     } finally {
+      if (identical(_coming[url]?.$1, load)) _coming.remove(url);
       if (urgent) _urgent--;
       if (--_running == 0) {
         for (final c in _drained) {
@@ -335,6 +356,8 @@ class SiteClient {
       }
     }
   }
+
+  final _coming = <String, (Future<PageData>, bool)>{};
 
   /// Page loads running now, and a sorted load waiting for them to end.
   int _running = 0;
@@ -348,14 +371,17 @@ class SiteClient {
     // A page taking long may mean the network changed under it: checked again meanwhile.
     final slow = Timer(const Duration(seconds: 8), SiteRelay.shared.recheck);
     try {
-      Future<String> get() => hasWebView ? _viaWebView(url, quiet: quiet, urgent: urgent) : _viaLinux(url, quiet: quiet);
+      Future<String> ask() => hasWebView ? _viaWebView(url, quiet: quiet, urgent: urgent) : _viaLinux(url, quiet: quiet);
+      Future<String> get() => Premium.isRezka(url)
+          ? RezkaGate.shared.run(urgent ? RezkaNeed.play : quiet ? RezkaNeed.idle : RezkaNeed.look, () async => _whole(await ask()))
+          : ask();
       final turn = SiteRelay.shared.turns;
       String text;
       try {
         text = await get();
       } catch (e) {
         // Failed because the way was wrong: once more the other way, instead of an error.
-        if (identical(e, SiteError.challenge) || !await SiteRelay.shared.turnedSince(turn)) rethrow;
+        if (identical(e, SiteError.challenge) || identical(e, SiteError.busy) || !await SiteRelay.shared.turnedSince(turn)) rethrow;
         Diag.log('site', 'page-again', {'path': Uri.parse(url).path, 'error': '$e'});
         text = await get();
       }
@@ -516,6 +542,7 @@ class _Loader {
         final page = _resting ? await _text(url) : null;
         if (page != null) return page;
       } catch (e) {
+        if (identical(e, SiteError.busy)) rethrow;
         Diag.log('site', 'text-failed', {'path': Uri.parse(url).path, 'error': '$e'});
       }
     }
@@ -545,14 +572,16 @@ class _Loader {
         'body': Uri(queryParameters: form).query,
       },
     })})'
-        '.then(function (r) { return r.text().then(function (t) { window.__vzorText = {n: $n, ok: r.ok, t: t}; }); })'
+        '.then(function (r) { return r.text().then(function (t) { window.__vzorText = {n: $n, ok: r.ok, s: r.status, t: t}; }); })'
         '.catch(function (e) { window.__vzorText = {n: $n, ok: false, t: ""}; }); 0');
     final until = DateTime.now().add(const Duration(seconds: 20));
     while (DateTime.now().isBefore(until)) {
       await Future<void>.delayed(const Duration(milliseconds: 80));
       final r = await _js('(function () { var v = window.__vzorText; if (!v || v.n !== $n) return "";'
-          ' window.__vzorText = null; return (v.ok ? "+" : "-") + v.t; })()');
+          ' window.__vzorText = null; return (v.ok ? "+" : "-") + (v.ok ? v.t : v.s || 0); })()');
       if (r is! String || r.isEmpty) continue;
+      // Opened whole it would be asked once more, with all its parts.
+      if (r[0] == '-' && Premium.isRezka(url) && SiteClient._busy(int.tryParse(r.substring(1)) ?? 0)) throw SiteError.busy;
       final page = r.substring(1);
       return r[0] == '+' && page.isNotEmpty && !SiteParser.isChallenge(page) ? page : null;
     }

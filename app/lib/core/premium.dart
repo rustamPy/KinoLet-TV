@@ -143,6 +143,8 @@ class Premium extends ChangeNotifier {
     while (_queue.isNotEmpty) {
       final url = _asked = _queue.entries.reduce((a, b) => b.value < a.value ? b : a).key;
       _queue.remove(url);
+      // Known by now: its page was opened, or came for its cover.
+      if (!_old(url)) continue;
       var wait = pace;
       try {
         final paid = await look(url);
@@ -151,7 +153,8 @@ class Premium extends ChangeNotifier {
         _tries.remove(url);
         note(url, paid);
       } catch (e) {
-        final n = _tries[url] = (_tries[url] ?? 0) + 1;
+        // The site's rest is not the title's fault.
+        final n = identical(e, SiteError.busy) ? 0 : _tries[url] = (_tries[url] ?? 0) + 1;
         if (n < 2) _queue[url] = 2000;
         _down = true;
         wait = _rest;

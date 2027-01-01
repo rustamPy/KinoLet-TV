@@ -11,6 +11,7 @@ import 'models.dart';
 import 'net.dart';
 import 'search.dart';
 import 'settings.dart';
+import 'premium.dart';
 import 'site.dart';
 
 /// A title the neural network named, and its card on the site (null: not there).
@@ -278,7 +279,7 @@ class AiSearch {
   Future<(List<AiFilm>, List<AiFilm>)> _byWords(List<String> words) async {
     if (words.isEmpty) return (const <AiFilm>[], const <AiFilm>[]);
     final single = [for (final w in words) if (!w.contains(RegExp(r'[\s-]'))) w];
-    final asked = {if (single.length > 1) '${single[0]}-${single[1]}', ...words}.take(6).toList();
+    final asked = {if (single.length > 1) '${single[0]}-${single[1]}', ...words}.take(Premium.here ? 2 : 6).toList();
     final lists = await Future.wait([
       for (final w in asked)
         SiteClient.shared.search(w, 1).then((p) => p.cards).catchError((Object e) {
