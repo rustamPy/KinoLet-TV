@@ -29,6 +29,7 @@ for rid in "$@"; do
       done
       iconutil -c icns "$work/i.iconset" -o "$app/Contents/Resources/icon.icns"
       sed "s/VERSION/$VERSION/g" Info.plist > "$app/Contents/Info.plist"
+      python3 own-uuid.py "$app/Contents/MacOS/VzorInstaller" "com.rustampy.vzor-tizen.installer.$rid"
       # Without Apple's paid certificate: macOS asks once before the first start (see README).
       codesign --force --deep --sign - "$app"
       ln -s /Applications "$work/dmg/Applications"

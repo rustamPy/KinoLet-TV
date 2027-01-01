@@ -78,6 +78,9 @@ public sealed class MainWindow : Window, IAsk
         };
     }
 
+    private static string Blocked => T("Если телевизор включён, его может скрывать macOS. Открой Системные настройки → Конфиденциальность и безопасность → Локальная сеть, включи Vzor Tizen Installer (если уже включён, выключи и включи) и открой программу заново.",
+        "If the TV is on, macOS may be hiding it. Open System Settings → Privacy & Security → Local Network, turn on Vzor Tizen Installer (if it is on already, turn it off and on) and open this app again.");
+
     // ---- pages ----
 
     public void Show(Page page)
@@ -94,8 +97,7 @@ public sealed class MainWindow : Window, IAsk
                 Add(Head(Tvs.Count == 0 ? T("Телевизор не найден", "No TV found") : T("Выбери телевизор", "Choose your TV")));
                 if (Tvs.Count == 0)
                     Add(Say(_engine?.Blocked == true
-                        ? T("macOS не пускает программу в домашнюю сеть. Открой Системные настройки → Конфиденциальность и безопасность → Локальная сеть, включи Vzor Tizen Installer и поищи ещё раз.",
-                            "macOS keeps this app out of your network. Open System Settings → Privacy & Security → Local Network, turn on Vzor Tizen Installer and search again.")
+                        ? Blocked
                         : T("Включи телевизор и проверь, что он в той же сети Wi-Fi. Нужен Samsung 2021 года или новее.",
                             "Turn the TV on and check that it uses the same Wi-Fi. It must be a Samsung from 2021 or later.")));
                 foreach (var tv in Tvs) Add(TvCard(tv));
@@ -438,7 +440,8 @@ public sealed class MainWindow : Window, IAsk
             Show(Page.Searching);
             Tv? tv = null;
             try { tv = await _engine!.LookAsync(ip.ToString(), CancellationToken.None); } catch (Exception) { }
-            if (tv is null) { Chosen = null; Fail(T($"По адресу {ip} телевизор не отвечает.", $"No TV answers at {ip}."), null); return; }
+            if (tv is null) { Chosen = null; Fail(T($"По адресу {ip} телевизор не отвечает. Проверь, что он включён.", $"No TV answers at {ip}. Check that it is on.")
+                + (OperatingSystem.IsMacOS() ? "\n\n" + Blocked : ""), null); return; }
             if (Tvs.All(t => t.Ip != tv.Ip)) Tvs.Add(tv);
             Choose(tv);
         });
