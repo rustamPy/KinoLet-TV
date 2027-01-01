@@ -1,11 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 480" width="1400" height="480">
-  <title>Vzor</title>
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A3D"/><stop offset="1" stop-color="#FF4A1C"/></linearGradient></defs>
-  <rect width="1400" height="480" fill="#0E0E12"/>
-  <g transform="translate(60,80) scale(0.5) translate(-272,-174)"><path fill="url(#g)" stroke="url(#g)" stroke-width="56" stroke-linejoin="round" d="M328,230 L449,298 L449,602 L718,450 L828,512 L328,794 Z"/></g>
-  <g fill="none" stroke="#FFFFFF" stroke-width="58" stroke-linejoin="round" stroke-linecap="round" transform="translate(420,110)">
-    <polyline points="0,0 200,0 0,260 200,260"/>
-    <rect x="300" y="0" width="236" height="260" rx="118"/>
-    <path d="M636,260 V0 H748 A70,70 0 0 1 748,140 H636 M738,140 L826,260"/>
-  </g>
+<svg version="1.2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 480" width="1400" height="480">
+	<defs>
+		<linearGradient id="g1" x2="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(250,282,-291.619,258.527,88,108)">
+			<stop offset="0" stop-color="#ff9a3d"/>
+			<stop offset="1" stop-color="#ff4a1c"/>
+		</linearGradient>
+		<linearGradient id="g2" x2="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(250,282,-291.619,258.527,88,108)">
+			<stop offset="0" stop-color="#ff9a3d"/>
+			<stop offset="1" stop-color="#ff4a1c"/>
+		</linearGradient>
+	</defs>
+	<style>
+		.s0 { fill: #0e0e12 } 
+		.s1 { fill: url(#g1);stroke: url(#g2);stroke-linejoin: round;stroke-width: 28 } 
+		.s2 { fill: none;stroke: #ffffff;stroke-linecap: round;stroke-linejoin: round;stroke-width: 58 } 
+		.s3 { fill: #f4f1ec } 
+	</style>
+	<path fill-rule="evenodd" class="s0" d="m0 0h1400v480h-1400z"/>
+	<g>
+		<path class="s1" d="m88 108l60.5 34v152l134.5-76 55 31-250 141z"/>
+	</g>
+	<g>
+		<path fill-rule="evenodd" class="s2" d="m420 110h200l-200 260h200"/>
+		<path fill-rule="evenodd" class="s2" d="m838 110c65.17 0 118 52.83 118 118v24c0 65.17-52.83 118-118 118-65.17 0-118-52.83-118-118v-24c0-65.17 52.83-118 118-118z"/>
+		<path class="s2" d="m1056 370v-260h112c18.57 0 36.37 7.37 49.5 20.5 13.13 13.13 20.5 30.93 20.5 49.5 0 18.57-7.37 36.37-20.5 49.5-13.13 13.13-30.93 20.5-49.5 20.5h-112m102 0l88 120"/>
+		<path id="TIZEN" class="s3" aria-label="TIZEN"  d="m140.2 426.6v-6.4h30.3v6.4h-10.9v26.4h-8.5v-26.4zm33.9 26.4v-32.8h8.5v32.8zm15.4-26.4v-6.4h27.6v5.1l-17.6 21.3h18.1v6.4h-28.6v-5.1l17.6-21.3zm34.6 26.4v-32.8h22.8v6.4h-14.4v6.1h13.6v6.4h-13.6v7.5h14.9v6.4zm31 0v-32.8h9.4l12 22.5v-22.5h8v32.8h-9.5l-11.9-22.5v22.5z"/>
+	</g>
 </svg>

@@ -1,6 +1,24 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  <title>Vzor</title>
-  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A3D"/><stop offset="1" stop-color="#FF4A1C"/></linearGradient><radialGradient id="bg" cx="0.5" cy="0.2" r="0.9"><stop offset="0" stop-color="#1E1E24"/><stop offset="1" stop-color="#0B0B0E"/></radialGradient></defs>
-  <rect width="1024" height="1024" fill="url(#bg)"/>
-  <path fill="url(#g)" stroke="url(#g)" stroke-width="56" stroke-linejoin="round" d="M328,230 L449,298 L449,602 L718,450 L828,512 L328,794 Z"/>
+<svg version="1.2" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+	<defs>
+		<radialGradient id="g1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(921.6,0,0,921.6,512,204.8)">
+			<stop offset="0" stop-color="#1e1e24"/>
+			<stop offset="1" stop-color="#0b0b0e"/>
+		</radialGradient>
+		<linearGradient id="g2" x2="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(500,564,-583.237,517.054,328,230)">
+			<stop offset="0" stop-color="#ff9a3d"/>
+			<stop offset="1" stop-color="#ff4a1c"/>
+		</linearGradient>
+		<linearGradient id="g3" x2="1" gradientUnits="userSpaceOnUse" gradientTransform="matrix(500,564,-583.237,517.054,328,230)">
+			<stop offset="0" stop-color="#ff9a3d"/>
+			<stop offset="1" stop-color="#ff4a1c"/>
+		</linearGradient>
+	</defs>
+	<style>
+		.s0 { fill: url(#g1) } 
+		.s1 { fill: url(#g2);stroke: url(#g3);stroke-linejoin: round;stroke-width: 56 } 
+		.s2 { fill: #f4f1ec } 
+	</style>
+	<path fill-rule="evenodd" class="s0" d="m0 0h1024v1024h-1024z"/>
+	<path class="s1" d="m328 230l121 68v304l269-152 110 62-500 282z"/>
+	<path id="TIZEN" class="s2" aria-label="TIZEN"  d="m346.5 884.3v-14.2h67.2v14.2h-24.2v58.7h-18.8v-58.7zm76.7 58.7v-72.9h18.8v72.9zm33.4-58.7v-14.2h61.3v11.4l-39.1 47.3h40.2v14.2h-63.5v-11.4l39.1-47.3zm76.6 58.7v-72.9h50.7v14.2h-31.9v13.6h30v14.2h-30v16.7h33v14.2zm68 0v-72.9h21l26.5 50v-50h17.8v72.9h-21l-26.5-50v50z"/>
 </svg>
