@@ -84,7 +84,7 @@ class _PartyLoaderState extends State<PartyLoader> {
       if (!mounted) return;
       setState(() => status = 'Открываю «${s!.title}»…');
       final d = await SiteClient.shared.detail(s.url, urgent: true);
-      final content = await StreamResolver.load(d);
+      final content = await StreamResolver.catalogue(d);
       final eps = content.episodes;
       final i = eps.indexWhere((e) => e.id == s!.episode);
       if (eps.isEmpty) throw Exception('Не удалось найти видео для «${s.title}»');

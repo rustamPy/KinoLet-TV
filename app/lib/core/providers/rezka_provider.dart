@@ -3,6 +3,7 @@ import 'package:html/parser.dart' as html;
 
 import '../models.dart';
 import 'site_provider.dart';
+import 'rezka_playback.dart';
 
 class RezkaProvider extends SiteProvider {
   const RezkaProvider();
@@ -98,7 +99,7 @@ class RezkaProvider extends SiteProvider {
         kp: _text(doc.querySelector('.kp .bold')),
         summary: _text(doc.querySelector('.b-post__description_text')),
         age: int.tryParse(RegExp(r'\d+').firstMatch(fields['Возраст'] ?? '')?[0] ?? '') ?? 0,
-        players: [PlayerTab(name: 'HDRezka', source: id, url: url)],
+        players: [PlayerTab(name: 'HDRezka', source: id, url: url, rezka: RezkaPlayback.read(doc))],
         related: cards.values.toList(),
       );
     }

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
@@ -97,22 +98,15 @@ class _DetailScreenState extends State<DetailScreen> {
   void initState() {
     super.initState();
     _load();
-    // TORRENT: the engine warms up its DHT while the page is looked at (peers come 20-45 s after
-    // a cold start), so a release answers sooner when picked.
-    // After the page has come in: creating the engine holds the app for a moment, and opening a
-    // title stuttered.
-    if (Torrents.supported) {
-      Future.delayed(const Duration(milliseconds: 1500), () {
-        if (mounted) Torrents.shared.start();
-      });
-    }
   }
 
   Future<void> _load() async {
     // A title opened before shows its saved page at once (and looks for video with its players)
     // while the fresh page loads; the fresh one replaces it, and the video search runs again only
     // when the players changed or the first search failed.
-    final saved = detail ?? DetailCache.get(url);
+    final cached = detail ?? DetailCache.get(url);
+    final saved = cached != null && cached.players.any((p) => p.source == 'rezka' && p.rezka == null)
+        ? null : cached;
     setState(() {
       error = null;
       detail = saved;
@@ -135,19 +129,18 @@ class _DetailScreenState extends State<DetailScreen> {
     }
   }
 
-  static String _playersKey(MediaDetail d) => [for (final p in d.players) '${p.source} ${p.url}'].join('\n');
+  static String _playersKey(MediaDetail d) => [for (final p in d.players) '${p.source} ${p.url} ${jsonEncode(p.rezka)}'].join('\n');
 
   int _streamsRun = 0;
 
   Future<void> _loadStreams(MediaDetail d) async {
-    if (d.players.any((p) => p.source == 'rezka')) return;
     final run = ++_streamsRun;
     setState(() {
       loadingStreams = true;
       streamError = null;
     });
     try {
-      final c = await StreamResolver.load(d, film: !media.isSeries && !d.year.contains('сезон') && !url.contains('serial'));
+      final c = await StreamResolver.catalogue(d, film: !media.isSeries && !d.year.contains('сезон') && !url.contains('serial'));
       if (!mounted || run != _streamsRun) return;
       setState(() {
         content = c;
@@ -159,10 +152,6 @@ class _DetailScreenState extends State<DetailScreen> {
       });
       Library.shared.refresh(media, totalEpisodes: c.movie != null ? null : c.episodes.length);
       AninetImport.settle(media, c);
-      // TORRENT: the releases of the season to be watched found and their file lists taken now,
-      // so pressing play skips that wait (see TorrentAuto.warm).
-      final resume = _resumeEpisode;
-      if (resume != null) TorrentAuto.warm(media, resume.season);
     } catch (e) {
       if (mounted && run == _streamsRun) setState(() => streamError = e);
     }
@@ -171,11 +160,6 @@ class _DetailScreenState extends State<DetailScreen> {
 
   /// The page's age mark (0: none or not loaded yet).
   int get _ageMark => detail?.age ?? 0;
-
-  Future<void> _openSitePlayer(PlayerTab tab) async {
-    if (!await ageCheck(context, _ageMark) || !mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WebPlayerScreen(tab: tab)));
-  }
 
   Future<void> _play(Episode e) async {
     if (!await ageCheck(context, _ageMark) || !mounted) return;
@@ -478,7 +462,6 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget _actions(MediaDetail? d) {
     final resume = _resumeEpisode;
     final pos = resume == null ? null : WatchHistory.shared.resume(url, resume.id);
-    final browser = WebPlayerScreen.supported ? d?.players.where((p) => p.source == 'rezka').firstOrNull : null;
     final label = loadingStreams
         ? 'Ищу видео…'
         : resume == null
@@ -488,11 +471,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 : resume.isMovie
                     ? 'Смотреть'
                     : 'Смотреть ${resume.shortLabel}';
-    // ACDN (Alloha) answers "not available in your region" everywhere, so it is not offered.
-    final web = d?.players
-            .where((p) => p.source != 'rezka' && p.source != 'collapse' && p.source != 'kinoton' && !'${p.name} ${p.source} ${p.url}'.toLowerCase().contains(RegExp('acdn|alloha')))
-            .toList() ??
-        <PlayerTab>[];
+    final web = d?.players.where((p) => p.source == 'trailer').toList() ?? <PlayerTab>[];
     final dl = content?.movie == null ? null : DownloadCenter.shared.item(url, content!.movie!.id);
     Widget square(Widget child, VoidCallback? onTap, {String? tooltip}) => Tooltip(
           message: tooltip ?? '',
@@ -507,7 +486,7 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
           ),
         );
-    if (Orientation2.tv && (resume != null || browser != null) && !_playFocused) {
+    if (Orientation2.tv && resume != null && !_playFocused) {
       _playFocused = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && FocusManager.instance.highlightMode == FocusHighlightMode.traditional) _playFocus.requestFocus();
@@ -518,20 +497,18 @@ class _DetailScreenState extends State<DetailScreen> {
       height: 48,
       child: FilledButton.icon(
         focusNode: _playFocus,
-        onPressed: browser != null
-            ? () => _openSitePlayer(browser)
-            : resume == null ? null : () => _play(resume),
+        onPressed: resume == null ? null : () => _play(resume),
         icon: loadingStreams
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: K.muted))
             : const Icon(CupertinoIcons.play_fill, size: 20),
-        label: Text(browser != null ? 'Открыть HDRezka' : label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
+        label: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
       ),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         if (wide) ...[Flexible(child: play), const SizedBox(width: 12), _statusMenu()] else Expanded(child: play),
-        if (!Tizen.on) const SizedBox(width: 8),
-        if (!Tizen.on) square(
+        if (!Tizen.on && !url.startsWith('https://rezka.ag/')) const SizedBox(width: 8),
+        if (!Tizen.on && !url.startsWith('https://rezka.ag/')) square(
           dl == null
               ? const Icon(CupertinoIcons.arrow_down_to_line)
               : dl.state == DownloadState.done
@@ -547,7 +524,7 @@ class _DetailScreenState extends State<DetailScreen> {
         if (web.isNotEmpty && WebPlayerScreen.supported) ...[
           const SizedBox(width: 8),
           PopupMenuButton<PlayerTab>(
-            tooltip: 'Другие плееры',
+            tooltip: 'Трейлер',
                 itemBuilder: (_) => [
               for (final p in web) PopupMenuItem(value: p, child: Text(p.source == 'trailer' ? 'Трейлер' : 'Плеер ${p.name}')),
             ],
@@ -563,7 +540,7 @@ class _DetailScreenState extends State<DetailScreen> {
       ]),
       if (streamError != null && content == null) ...[
         const SizedBox(height: 8),
-        Text('$streamError${web.isNotEmpty ? '. Можно открыть другой плеер через «…»' : ''}',
+        Text('$streamError',
             style: const TextStyle(color: AppColors.secondary, fontSize: 13)),
         Align(
           alignment: Alignment.centerLeft,
@@ -647,7 +624,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 WatchHistory.shared.setWatched(media, [e], false);
                 _play(e);
               }),
-            if (dl == null && content != null && !Tizen.on)
+            if (dl == null && content != null && !Tizen.on && !url.startsWith('https://rezka.ag/'))
               item(CupertinoIcons.arrow_down_to_line, 'Скачать', () => _download(initial: e)),
             if (dl != null && dl.state == DownloadState.done)
               item(CupertinoIcons.checkmark_circle_fill, 'Уже скачано', () {}, color: Colors.greenAccent),

@@ -4,11 +4,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/account.dart';
 import '../core/profile.dart';
-import '../core/torrents.dart';
 import 'glow.dart';
 import 'age_gate.dart';
 import 'avatar.dart';
-import '../core/models.dart';
 import '../core/settings.dart';
 import '../core/providers/site_provider.dart';
 import '../core/transfer.dart';
@@ -285,7 +283,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 title: const Text('Источник каталога'),
                 subtitle: Text(st.site != st.nextSite
                     ? 'Перезапустите приложение, чтобы сменить источник'
-                    : 'HDRezka (бета) открывает видео на сайте'),
+                    : 'Видео воспроизводится из выбранного каталога'),
                 trailing: DropdownButton<SiteProvider>(
                   value: st.nextSite,
                   underline: const SizedBox.shrink(),
@@ -298,23 +296,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ]),
             _section('Плеер', [
-              ListTile(
-                leading: _icon(CupertinoIcons.play_rectangle_fill),
-                title: const Text('Плеер по умолчанию'),
-                trailing: DropdownButton<Provider?>(
-                  value: st.provider,
-                  underline: const SizedBox.shrink(),
-                  items: [
-                    const DropdownMenuItem(value: null, child: Text('Авто')),
-                    const DropdownMenuItem(value: Provider.collaps, child: Text('CCDN')),
-                    if (!Tizen.on) const DropdownMenuItem(value: Provider.alloha, child: Text('ACDN')),
-                    const DropdownMenuItem(value: Provider.kinoton, child: Text('KINOGO')),
-                    const DropdownMenuItem(value: Provider.veon, child: Text('VEON')),
-                    if (Torrents.supported) const DropdownMenuItem(value: Provider.torrent, child: Text('TORRENT')),
-                  ],
-                  onChanged: st.setProvider,
-                ),
-              ),
               ListTile(
                 leading: _icon(CupertinoIcons.slider_horizontal_3),
                 title: const Text('Качество по умолчанию'),
@@ -337,14 +318,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 value: st.autoNext,
                 onChanged: st.setAutoNext,
               ),
-              SwitchListTile(
-                secondary: _icon(CupertinoIcons.scissors),
-                title: const Text('Пропускать заставку сама'),
-                subtitle: const Text('Без нажатия на «Пропустить заставку» (где плеер её отмечает, сейчас ACDN)',
-                    style: TextStyle(color: AppColors.secondary, fontSize: 12)),
-                value: st.skipInserts,
-                onChanged: st.setSkipInserts,
-              ),
+              if (!Tizen.on)
+                SwitchListTile(
+                  secondary: _icon(CupertinoIcons.scissors),
+                  title: const Text('Пропускать заставку сама'),
+                  subtitle: const Text('Без нажатия на «Пропустить заставку», где она отмечена',
+                      style: TextStyle(color: AppColors.secondary, fontSize: 12)),
+                  value: st.skipInserts,
+                  onChanged: st.setSkipInserts,
+                ),
               if (Glow.supported)
                 SwitchListTile(
                   secondary: _icon(CupertinoIcons.sun_max_fill),

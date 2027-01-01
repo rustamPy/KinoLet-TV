@@ -9,6 +9,8 @@ import 'alloha.dart';
 import 'diag.dart';
 import 'torrents.dart';
 import 'models.dart';
+import 'providers/rezka_playback.dart';
+import 'site.dart';
 import 'net.dart';
 
 /// The subtitles players name beside a video.
@@ -657,6 +659,7 @@ class StreamResolver {
         Provider.alloha => () => AllohaClient.load(embed),
         Provider.veon => () => VeonClient.load(embed),
         // Not loaded with the page: every episode has it, found when picked (TorrentAuto).
+        Provider.rezka => () async => throw SiteError.noStream,
         Provider.torrent => () async => const <Episode>[],
       };
 
@@ -712,6 +715,23 @@ class StreamResolver {
       }
     }
     return added;
+  }
+
+  /// Follow the title's own catalogue, including titles restored from the library.
+  static Future<StreamContent> catalogue(MediaDetail detail, {bool film = false}) async {
+    final rezka = detail.players.where((p) => p.source == 'rezka').firstOrNull;
+    if (rezka != null) return RezkaPlayback.content(rezka, detail.title, SiteClient.shared.rezka);
+    final embed = detail.kinotonURL;
+    if (embed != null) {
+      try {
+        final episodes = await KinotonClient.load(embed);
+        if (episodes.isNotEmpty) return _group(episodes);
+      } catch (e) {
+        Diag.log('kinoton', 'catalogue-failed', {'error': '$e'});
+      }
+    }
+    // Kinogo's own player lacks this title or can't be reached: the site's other ones, unasked.
+    return load(detail, film: film);
   }
 
   /// [film]: a film, not a series: with every player out of reach it still gets TORRENT.
@@ -784,7 +804,7 @@ class StreamResolver {
         }
       }
     }
-    final all = merged.values.toList()..sort((a, b) => a.sortKey.compareTo(b.sortKey));
+    final all = merged.values.toList();
     // A player that didn't load stays in the menu (picking it loads it again), and gets a few more
     // tries in the background; when it comes, its links replace the placeholder.
     for (final (p, embed) in failed) {
@@ -840,6 +860,11 @@ class StreamResolver {
         }
       }();
     }
+    return _group(all);
+  }
+
+  static StreamContent _group(List<Episode> all) {
+    all.sort((a, b) => a.sortKey.compareTo(b.sortKey));
     if (all.length == 1 && all.first.isMovie) return StreamContent.movie(all.first);
     final bySeason = <int, List<Episode>>{};
     for (final e in all.where((e) => !e.isMovie)) {

@@ -13,9 +13,6 @@ class Settings extends ChangeNotifier {
 
   SharedPreferences? _p;
 
-  /// null = pick automatically.
-  Provider? provider;
-
   // Keep one origin per process for the WebView pool, cookies and active screens.
   SiteProvider site = SiteProvider.kinogo;
   SiteProvider nextSite = SiteProvider.kinogo;
@@ -109,7 +106,6 @@ class Settings extends ChangeNotifier {
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
     site = nextSite = SiteProvider.named(_p!.getString('settings.site'));
-    provider = Provider.values.where((v) => v.name == _p!.getString('settings.provider')).firstOrNull;
     autoNext = _p!.getBool('settings.autoNext') ?? true;
     videoFit = VideoFit.values.where((v) => v.name == _p!.getString('settings.videoFit')).firstOrNull ?? VideoFit.safe;
     sectionSort = SiteSort.values.where((v) => v.name == _p!.getString('settings.sectionSort')).firstOrNull ?? SiteSort.date;
@@ -247,13 +243,6 @@ class Settings extends ChangeNotifier {
     }
     _p?.setString('settings.choices', jsonEncode(_choices));
   }
-
-  void setProvider(Provider? v) {
-    provider = v;
-    v == null ? _p?.remove('settings.provider') : _p?.setString('settings.provider', v.name);
-    notifyListeners();
-  }
-
 
   void setGlow(bool v) {
     glow = v;

@@ -14,6 +14,7 @@ import 'net.dart';
 import 'site_relay.dart';
 import 'parser.dart';
 import 'providers/site_provider.dart';
+import 'providers/rezka_playback.dart';
 import 'settings.dart';
 import 'posters.dart';
 import 'tizen.dart';
@@ -142,7 +143,9 @@ class SiteClient {
       var page = await l.load(url);
       // Cloudflare usually lets a real browser through by itself after a few seconds; a weak TV
       // box behind a VPN can take far longer, and the window asked for it again and again (18.12).
-      for (var i = 0; i < 25 && SiteParser.isChallenge(page); i++) {
+      // Let through, the page itself is only on its way: read at once it was empty, and the first
+      // HDRezka title opened said the site refuses.
+      for (var i = 0; i < 25 && (SiteParser.isChallenge(page) || i > 0 && await l.coming(page)); i++) {
         await Future.delayed(const Duration(seconds: 1));
         page = await l.html();
       }
@@ -161,6 +164,47 @@ class SiteClient {
     } finally {
       unawaited(l.rest().whenComplete(() => _release(l)));
     }
+  }
+
+  /// HDRezka's player service, asked as its page asks it: for a voice's episodes or a video's links.
+  Future<Map> rezka(Map<String, String> form) async {
+    const home = RezkaPlayback.base, url = '$home/ajax/get_cdn_series/';
+    try {
+      final r = await Net.post(url, body: Uri(queryParameters: form).query, headers: {
+        'User-Agent': userAgent,
+        'Accept': 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+        'Origin': home,
+        'Referer': '$home/',
+        if (base == home && cookieHeader.isNotEmpty) 'Cookie': cookieHeader,
+      });
+      if (r.status == 200) return RezkaPlayback.decode(r.body);
+      Diag.log('site', 'rezka-refused', {'status': r.status});
+    } catch (e) {
+      Diag.log('site', 'rezka-failed', {'error': '$e'});
+    }
+    if (!hasWebView) throw SiteError.blocked;
+    // From the site's own page, in the app's browser tab.
+    final l = await _acquire(urgent: true);
+    try {
+      if (base == home) await l.rest();
+      if (!l._resting || base != home) {
+        l._resting = false;
+        if (SiteParser.isChallenge(await l._open('$home/robots.txt'))) throw SiteError.challenge;
+      }
+      final text = await l._text(url, form: form);
+      if (text == null) throw SiteError.blocked;
+      return RezkaPlayback.decode(text);
+    } finally {
+      unawaited(l.rest().whenComplete(() => _release(l)));
+    }
+  }
+
+  /// Takes the links of [dub] in [e] (a title at [page]) anew.
+  Future<void> rezkaLinks(String page, Episode e, RezkaDub dub) async {
+    final began = DateTime.now();
+    dub.fill(await rezka(RezkaPlayback.form(RezkaPlayback.idOf(page), e, dub)));
+    Diag.log('site', 'rezka-links', {'episode': e.id, 'heights': [for (final v in dub.variants) v.height].join(' '), 'subs': dub.subs.length, 'ms': Diag.ms(began)});
   }
 
   Future<void> _updateCookies() async {
@@ -473,10 +517,17 @@ class _Loader {
 
   /// The text of the site's page [url], asked for by the tab itself, with its cookies; null when the
   /// site answers with anything but the page (a "not a robot" check: that one has to be opened).
-  Future<String?> _text(String url) async {
+  Future<String?> _text(String url, {Map<String, String>? form}) async {
     final n = ++_texts;
     await _js('window.__vzorText = null;'
-        'fetch(${jsonEncode(url)}, {credentials: "include"})'
+        'fetch(${jsonEncode(url)}, ${jsonEncode({
+      'credentials': 'include',
+      if (form != null) ...{
+        'method': 'POST',
+        'headers': {'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded'},
+        'body': Uri(queryParameters: form).query,
+      },
+    })})'
         '.then(function (r) { return r.text().then(function (t) { window.__vzorText = {n: $n, ok: r.ok, t: t}; }); })'
         '.catch(function (e) { window.__vzorText = {n: $n, ok: false, t: ""}; }); 0');
     final until = DateTime.now().add(const Duration(seconds: 20));
@@ -534,6 +585,16 @@ class _Loader {
     }
     await loaded.future.timeout(Duration.zero, onTimeout: () {});
     return html();
+  }
+
+  /// [page] was read before it had come whole.
+  Future<bool> coming(String page) async {
+    if (page.length < 2000) return true;
+    try {
+      return await _js('document.readyState') == 'loading';
+    } catch (_) {
+      return false;
+    }
   }
 
   /// The view still holds the page before the one asked for.

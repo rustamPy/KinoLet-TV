@@ -22,6 +22,7 @@ import '../core/library.dart';
 import '../core/media_proxy.dart';
 import '../core/party.dart';
 import '../core/pip.dart';
+import '../core/providers/rezka_playback.dart' show RezkaDub;
 import '../core/site.dart' show SiteClient;
 import '../core/voice.dart';
 import '../core/settings.dart';
@@ -93,7 +94,11 @@ class PlayerScreen extends StatefulWidget {
     AutoTest.seek = (secs) => _test?.player.seek(Duration(milliseconds: (secs * 1000).round()));
     AutoTest.full = () => _test?._video.currentState?.toggleFullscreen();
     AutoTest.glow = (on) => Glow.tooSlow.value = !on;
-    AutoTest.pick = (what, n) => what == 'dub' ? _test?._acdn(n) : _test?._acdnQuality(n);
+    AutoTest.pick = (what, n) {
+      final t = _test, dub = what == 'dub';
+      if (t != null && t.current != null && _PlayerScreenState._lined(t.current!)) return dub ? t._kinoton(dub: n) : t._kinoton(height: n);
+      dub ? t?._acdn(n) : t?._acdnQuality(n);
+    };
     AutoTest.playPause = (play) => play ? _test?.player.play() : _test?.player.pause();
     AutoTest.episode = (ep, at) {
       final t = _test;
@@ -199,7 +204,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int _drops = 0, _decoderDrops = 0;
   bool _lightDecoding = false;
   final subs = <StreamSubscription>[];
-  Provider? preferred = Settings.shared.provider;
+  Provider? preferred;
 
   /// The dub picked for this title last time (its name, per player), see Settings.choiceFor.
   String? savedDub;
@@ -317,7 +322,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (o == null) return;
     final player = o.offline ? 'Скачано (${_dl?.provider.title ?? ''})' : o.provider.title;
     var dub = '';
-    if ((o.provider == Provider.kinoton || o.provider == Provider.alloha || o.provider == Provider.collaps) && o.source.dubs.isNotEmpty && !o.offline) {
+    if ((_lined(o) || o.provider == Provider.alloha || o.provider == Provider.collaps) && o.source.dubs.isNotEmpty && !o.offline) {
       dub = o.source.dubs[o.dub.clamp(0, o.source.dubs.length - 1)].name;
     } else {
       final tr = _audioTracks;
@@ -1044,7 +1049,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         TvBarButton(CupertinoIcons.gobackward, 'С начала', () => player.seek(Duration.zero)),
         if (index > 0) TvBarButton(CupertinoIcons.backward_end_fill, 'Предыдущая', () => _go(index - 1)),
         if (index + 1 < widget.episodes.length) TvBarButton(CupertinoIcons.forward_end_fill, 'Следующая', () => _go(index + 1)),
-        TvBarButton(CupertinoIcons.tv, 'Плеер', () => _tvPick('Плеер', _playerChoices, 'Других плееров нет')),
+        if (_pickable) TvBarButton(CupertinoIcons.tv, 'Плеер', () => _tvPick('Плеер', _playerChoices, 'Других плееров нет')),
         TvBarButton(CupertinoIcons.globe, 'Озвучка', () => _tvPick('Озвучка и язык', _voiceChoices, 'У этого плеера одна озвучка')),
         TvBarButton(CupertinoIcons.slider_horizontal_3, 'Качество', () => _tvPick('Качество', _qualityChoices, 'Здесь одно качество')),
         TvBarButton(CupertinoIcons.captions_bubble, 'Субтитры', () => _tvPick('Субтитры', _subtitleChoices, 'Здесь нет субтитров')),
@@ -1070,7 +1075,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final take = switch (o.provider) {
         Provider.alloha => _acdn,
         Provider.collaps => _ccdn,
-        Provider.kinoton => (int i) => _kinoton(dub: i),
+        Provider.kinoton || Provider.rezka => (int i) => _kinoton(dub: i),
         _ => null,
       };
       if (take != null) {
@@ -1108,7 +1113,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return [for (final q in qs) (label: q >= 2160 ? '4K (${q}p)' : '${q}p', on: q == now, pick: () => _torrentQuality(q))];
       }
     }
-    if (o.provider == Provider.kinoton && o.dub < o.source.dubs.length) {
+    if (_lined(o) && o.dub < o.source.dubs.length) {
       // From the source itself: the options hold only the picked quality and those below it, and
       // after 480p there was no way back up.
       final all = {for (final v in o.source.dubs[o.dub].variants) v.height}.toList()..sort((a, b) => b.compareTo(a));
@@ -2020,7 +2025,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// slowly as it plays).
   Future<void> _ccdnWatch() async {
     final o = current;
-    final kinogo = o?.provider == Provider.kinoton;
+    final kinogo = o != null && _lined(o);
     if (kinogo && _kinotonPicked) return;
     // KINOGO's file is read a while before the player gets it.
     if (!mounted || o == null || !(kinogo || o.provider == Provider.collaps) || o.offline || o.progressive || _inPlayer != o && !(kinogo && _opening)) {
@@ -2108,7 +2113,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       final want = savedDub;
       // None chosen: the dub heard in the player before this one.
       final heard = want == null && current?.provider == Provider.collaps ? _heardDub : null;
-      if ((want == null && heard == null) || current?.provider == Provider.kinoton || current?.provider == Provider.alloha) return;
+      if ((want == null && heard == null) || current != null && _lined(current!) || current?.provider == Provider.alloha) return;
       final audio = _audioTracks;
       final sel = player.state.track.audio;
       for (var i = 0; i < audio.length; i++) {
@@ -2606,7 +2611,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         CastFilm(
           url: url,
           // KINOGO's plain file: sets that know no lists jump about in it freely.
-          file: o.provider == Provider.kinoton && !o.offline && !o.progressive && Uri.parse(o.url).path.endsWith('.mp4')
+          file: _lined(o) && !o.offline && !o.progressive && Uri.parse(o.url).path.endsWith('.mp4')
               ? await KinotonLine.shared.wrap(o.url)
               : null,
           title: episode.isMovie ? widget.media.title : '${widget.media.title}, ${episode.longLabel}',
@@ -2765,22 +2770,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 : 'VEON$q${lengths.length > 1 ? mins : ''}';
             out.add(_Option(source: s, label: label.trim(), url: f, height: v?.quality == 0 ? null : v?.quality));
           }
-        case Provider.kinoton:
+        case Provider.kinoton || Provider.rezka:
           if (s.dubs.isEmpty) continue;
-          final named = savedDub == null || preferred != Provider.kinoton ? -1 : s.dubs.indexWhere((d) => d.name == savedDub);
+          final named = savedDub == null || preferred != s.provider ? -1 : s.dubs.indexWhere((d) => d.name == savedDub);
           final heard = named >= 0 ? named : _heardIn(s.dubs);
-          final di = (heard >= 0 ? heard : preferredDub).clamp(0, s.dubs.length - 1);
+          var di = (heard >= 0 ? heard : preferredDub).clamp(0, s.dubs.length - 1);
+          bool refused(Dub d) => d is RezkaDub && d.refused;
+          if (refused(s.dubs[di]) && !s.dubs.every(refused)) di = s.dubs.indexWhere((d) => !refused(d));
           final vs = s.dubs[di].variants;
+          if (vs.isEmpty) {
+            // HDRezka: its links come when it opens (see _openOption).
+            out.add(_Option(source: s, label: s.provider.title, url: '', dub: di));
+            continue;
+          }
           final cap = preferredHeight ?? 1080;
           // The chosen quality first, then lower ones as fallbacks: the plain MP4 file (the one
           // downloads use, read by KinotonLine), HLS only where there is none.
           final first = vs.indexWhere((v) => v.height <= cap);
           for (final v in vs.skip(first < 0 ? vs.length - 1 : first)) {
             if (v.mp4 != null) {
-              out.add(_Option(source: s, label: 'KINOGO ${v.height}p', url: v.mp4!, dub: di, height: v.height));
+              out.add(_Option(source: s, label: '${s.provider.title} ${v.height}p', url: v.mp4!, dub: di, height: v.height));
               continue;
             }
-            out.add(_Option(source: s, label: 'KINOGO ${v.height}p HLS', url: v.hls, dub: di, height: v.height));
+            out.add(_Option(source: s, label: '${s.provider.title} ${v.height}p HLS', url: v.hls, dub: di, height: v.height));
           }
       }
     }
@@ -2859,7 +2871,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _keepDub() {
     final o = current;
     if (o == null || o.offline || o.progressive || o.source.placeholder) return;
-    if (o.provider != Provider.kinoton && o.provider != Provider.alloha) return;
+    if (!_lined(o) && o.provider != Provider.alloha) return;
     if (savedDub != null && preferred == o.provider) return;
     final want = _heardIn(o.source.dubs);
     if (want < 0 || want == o.dub) return;
@@ -2877,10 +2889,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// The dub's qualities whose servers answered (see [KinotonLine.reachable]).
   (String?, Set<int>, DateTime)? _kinotonReach;
 
+  /// KINOGO's dub key is its download ticket; HDRezka's the voice's number, the same in every episode.
+  String? _ticket(_Option o, Dub d) => o.provider == Provider.kinoton ? d.key : null;
+  String? _reachKey(_Option o, Dub d) => o.provider == Provider.kinoton ? d.key : '${episode.id} ${d.key}';
+
   Future<Set<int>> _kinotonProbe(_Option o, bool Function() gone) async {
     final dub = o.source.dubs[o.dub.clamp(0, o.source.dubs.length - 1)];
-    final ok = await KinotonLine.shared.reachable(dub.variants, token: dub.key, gone: gone);
-    if (ok.isNotEmpty) _kinotonReach = (dub.key, ok, DateTime.now());
+    final ok = await KinotonLine.shared.reachable(dub.variants, token: _ticket(o, dub), gone: gone);
+    if (ok.isNotEmpty) _kinotonReach = (_reachKey(o, dub), ok, DateTime.now());
     return ok;
   }
 
@@ -2888,11 +2904,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// to be slow moves to the quality it keeps up with first.
   String? _kinotonLight() {
     final o = current, fit = _ccdnFits;
-    if (o == null || o.provider != Provider.kinoton || o.offline || o.progressive || o.source.dubs.isEmpty) return null;
+    if (o == null || !_lined(o) || o.offline || o.progressive || o.source.dubs.isEmpty) return null;
     final slow = !_kinotonPicked && fit != null && DateTime.now().difference(fit.$2) < const Duration(minutes: 15);
     final dub = o.source.dubs[o.dub.clamp(0, o.source.dubs.length - 1)];
     final known = _kinotonReach;
-    final ok = known != null && known.$1 == dub.key && DateTime.now().difference(known.$3) < const Duration(minutes: 5) ? known.$2 : null;
+    final ok = known != null && known.$1 == _reachKey(o, dub) && DateTime.now().difference(known.$3) < const Duration(minutes: 5) ? known.$2 : null;
     final all = [for (final x in dub.variants) if (ok == null || ok.contains(x.height)) x]..sort((a, b) => b.height.compareTo(a.height));
     if (all.isEmpty) return null;
     var v = all.where((x) => x.height == o.height).firstOrNull ??
@@ -2901,7 +2917,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // 1080p that turns into 720p by itself needs no lowering to it.
     if (fits != null && fits.height < (v?.height ?? 1 << 20) && (fits.height < 720 || _kinotonAuto(o) == null)) v = fits;
     if (v == null) return null;
-    final i = options.indexWhere((x) => x.provider == Provider.kinoton && !x.offline && !x.progressive && x.height == v!.height);
+    final i = options.indexWhere((x) => x.provider == o.provider && !x.offline && !x.progressive && x.height == v!.height);
     if (i >= 0) optionIndex = i;
     return v.hls.contains('.m3u8') ? v.hls : null;
   }
@@ -2969,6 +2985,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return;
       }
       if (!mounted || ep != episode || current != o) return;
+    }
+    // HDRezka: the voice's links for this episode, asked for when it opens (they live for a day).
+    final voice = o.provider == Provider.rezka && !o.offline && !o.progressive && o.dub < o.source.dubs.length ? o.source.dubs[o.dub] : null;
+    if (voice is RezkaDub && !voice.fresh) {
+      final ep = episode;
+      try {
+        await SiteClient.shared.rezkaLinks(o.source.embed, ep, voice).timeout(const Duration(seconds: 40));
+      } catch (e) {
+        Diag.log('player', 'resolve-failed', {'option': o.label, 'dub': voice.name, 'error': '$e'});
+        if (!mounted || ep != episode || current != o || go != _openings) return;
+        if (!voice.refused || o.source.dubs.every((d) => d is RezkaDub && d.refused)) {
+          for (final d in o.source.dubs.whereType<RezkaDub>()) {
+            d.refused = false; // another try asks again
+          }
+          return _fallback(e is SiteError ? e.message : 'HDRezka не отвечает');
+        }
+        _notice('Озвучки «${voice.name}» здесь нет, включаю другую');
+      }
+      if (!mounted || ep != episode || current != o || go != _openings) return;
+      options = _optionsFor(ep);
+      final i = options.indexWhere((x) => x.provider == Provider.rezka && !x.offline && !x.progressive);
+      optionIndex = i < 0 ? 0 : i;
+      return _openOption(at: at, quiet: quiet);
     }
     // KINOGO: links taken a while ago (or from another connection) are refused (404): fresh ones
     // first, the same quality and kind then opened.
@@ -3105,17 +3144,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     if (light != null) url = light;
     // KINOGO's file over connections that are held on to: opened once it has begun to come.
-    final line = o.provider == Provider.kinoton && !o.offline && !o.progressive;
+    final line = _lined(o) && !o.offline && !o.progressive;
     if (line) {
       final ep = episode;
       final dubs = o.source.dubs;
       final slow = Timer(const Duration(seconds: 4), () {
         if (mounted && current == o && ep == episode && !started) {
-          setState(() => status = 'KINOGO отвечает не сразу, пробую достучаться…');
+          setState(() => status = '${o.provider.title} отвечает не сразу, пробую достучаться…');
         }
       });
       try {
-        final token = dubs.isEmpty ? null : dubs[o.dub.clamp(0, dubs.length - 1)].key;
+        final token = dubs.isEmpty ? null : _ticket(o, dubs[o.dub.clamp(0, dubs.length - 1)]);
         bool gone() => !mounted || ep != episode || current != o || go != _openings;
         final lower = light == null ? null : _kinotonAuto(o);
         if (lower != null) {
@@ -3140,7 +3179,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         Diag.log('player', 'resolve-failed', {'option': o.label, 'error': '$e'});
         if (e is KinotonAway && light != null) {
           // Another quality lies on another server.
-          _notice('Сервер ${o.label} не отдаёт видео через этот VPN, ищу другой сервер KINOGO');
+          _notice('Сервер ${o.label} не отдаёт видео через этот VPN, ищу другой');
           bool gone() => !mounted || ep != episode || current != o || go != _openings;
           final had = _kinotonReach;
           final ok = await _kinotonProbe(o, gone);
@@ -3152,7 +3191,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         } else if (e is TimeoutException || e is IOException || e is KinotonAway) {
           _passKinoton(o);
         } else {
-          _fallback('KINOGO не отдаёт видео');
+          _fallback('${o.provider.title} не отдаёт видео');
         }
         return;
       } finally {
@@ -3250,23 +3289,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _passKinoton(_Option o) {
     if (!mounted || started || current != o) return;
     var last = optionIndex;
-    while (last + 1 < options.length && options[last + 1].provider == Provider.kinoton) {
+    while (last + 1 < options.length && options[last + 1].provider == o.provider) {
       last++;
     }
-    _down[Provider.kinoton] = DateTime.now();
+    _down[o.provider] = DateTime.now();
     Diag.log('player', 'kinoton-silent', {'passed': last - optionIndex + 1});
     _kinotonAt = DateTime.now(); // the links are fine: not taken again
     // If a download is in progress, play from it straight away.
     final prog = options.indexWhere((x) => x.progressive);
     if (prog >= 0) {
-      _notice('KINOGO не отвечает: играю из скачивания');
+      _notice('${o.provider.title} не отвечает: играю из скачивания');
       optionIndex = prog;
       _openOption();
       return;
     }
-    _notice('Видеосервер KINOGO не отвечает; возможно, до него не достаёт VPN');
+    _notice('Видеосервер ${o.provider.title} не отвечает; возможно, до него не достаёт VPN');
     optionIndex = last;
-    _fallback('Видеосервер KINOGO не отвечает', passed: 'KINOGO');
+    _fallback('Видеосервер ${o.provider.title} не отвечает', passed: o.provider.title);
   }
 
   /// Gives [o] [seconds] to start; longer (75 s in all) while its film is coming, only slowly.
@@ -3275,7 +3314,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final began = DateTime.now();
     int have() => MediaProxy.shared.received + KinotonLine.shared.received + AllohaClient.meter.total;
     final total0 = have();
-    final kinogo = o.provider == Provider.kinoton && !o.offline && !o.progressive;
+    final kinogo = _lined(o) && !o.offline && !o.progressive;
     var asked = false;
     var had = total0;
     void wait(int s) => startTimer = Timer(Duration(seconds: s), () {
@@ -3306,6 +3345,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (started || !mounted) return;
     // KINOGO refused links of a minute ago: taken again once, the same option then.
     final o = current;
+    final voice = o != null && o.provider == Provider.rezka && o.dub < o.source.dubs.length ? o.source.dubs[o.dub] : null;
+    if (o != null && voice is RezkaDub && voice.fresh && !voice.justAsked) {
+      Diag.log('player', 'fallback', {'from': o.label, 'why': why, 'then': 'fresh links'});
+      voice.forget();
+      _openOption(at: _placeNow > Duration.zero ? _placeNow : null);
+      return;
+    }
     if (o != null && o.provider == Provider.kinoton && !o.offline && _kinotonAt != null &&
         DateTime.now().difference(_kinotonAt!) > const Duration(minutes: 1)) {
       Diag.log('player', 'fallback', {'from': o.label, 'why': why, 'then': 'fresh links'});
@@ -3330,7 +3376,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     } else {
       startTimer?.cancel();
       setState(() {
-        error = '$why. Попробуй позже или другой плеер на странице фильма.';
+        error = why.endsWith('.') ? why : '$why. Попробуй ещё раз позже.';
         status = null;
       });
     }
@@ -3416,7 +3462,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _markSwitch(current, _here);
     preferred = o.provider;
     if (o.height != null) preferredHeight = o.height;
-    if (o.provider == Provider.kinoton && current?.provider == Provider.kinoton) _kinotonPick();
+    if (_lined(o) && current?.provider == o.provider) _kinotonPick();
     _remember(o.provider, null);
     final at = _here;
     // The menu may be older than the list: KINOGO's links taken again in between made new options,
@@ -3492,7 +3538,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// it plays in one: picked by hand, 720p or less, or a TV that can't take the change.
   StreamVariant? _kinotonAuto(_Option o) {
     if (!Tizen.on || !Settings.shared.kinotonAuto || _kinotonPicked || _kinotonAlone.contains(o.source.embed)) return null;
-    if (o.provider != Provider.kinoton || o.offline || o.progressive || (o.height ?? 0) <= 720 || o.dub >= o.source.dubs.length) return null;
+    if (!_lined(o) || o.offline || o.progressive || (o.height ?? 0) <= 720 || o.dub >= o.source.dubs.length) return null;
     return o.source.dubs[o.dub].variants.where((v) => v.height == 720 && v.hls.contains('.m3u8')).firstOrNull;
   }
 
@@ -3510,7 +3556,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final at = _here;
     _markSwitch(c, at);
     options = _optionsFor(episode);
-    optionIndex = options.indexWhere((o) => o.provider == Provider.kinoton).clamp(0, options.length - 1);
+    optionIndex = options.indexWhere(_lined).clamp(0, options.length - 1);
     _openOption(at: at > Duration.zero ? at : null);
   }
 
@@ -3521,7 +3567,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// pieces come meanwhile, so it starts almost at once.
   Future<void> _prepareNext(Duration p) async {
     final o = current, d = player.state.duration;
-    if (!Tizen.on || !started || o == null || o.provider != Provider.kinoton || o.offline || o.progressive) return;
+    if (!Tizen.on || !started || o == null || !_lined(o) || o.offline || o.progressive) return;
     if (index + 1 >= widget.episodes.length || d < const Duration(minutes: 3) || d - p > const Duration(minutes: 2)) return;
     final held = player.state.buffer;
     if (held < d - const Duration(seconds: 8) && held - p < const Duration(seconds: 45)) return;
@@ -3530,25 +3576,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _preparedFor = next.id;
     bool gone() => !mounted || _preparedFor != next.id;
     try {
-      if (!_kinotonFresh) {
+      if (o.provider == Provider.kinoton && !_kinotonFresh) {
         await StreamResolver.refresh(Provider.kinoton, o.source.embed, widget.episodes).timeout(const Duration(seconds: 15));
         _kinotonAt = DateTime.now();
       }
       if (gone()) return;
+      final ahead = _optionsFor(next).firstOrNull;
+      final voice = ahead != null && ahead.dub < ahead.source.dubs.length ? ahead.source.dubs[ahead.dub] : null;
+      if (ahead != null && voice is RezkaDub && !voice.fresh) {
+        await SiteClient.shared.rezkaLinks(ahead.source.embed, next, voice);
+        if (gone()) return;
+      }
       final n = _optionsFor(next).firstOrNull;
-      if (n == null || n.provider != Provider.kinoton || n.offline || n.progressive || n.dub >= n.source.dubs.length) return;
+      if (n == null || !_lined(n) || n.offline || n.progressive || n.dub >= n.source.dubs.length) return;
       final dub = n.source.dubs[n.dub], best = dub.variants.where((v) => v.height == n.height).firstOrNull;
       final light = _kinotonAuto(n), first = light ?? best;
       if (first == null || !first.hls.contains('.m3u8')) return;
-      await KinotonLine.shared.prepare(first, best: light == null ? null : best, token: dub.key);
+      await KinotonLine.shared.prepare(first, best: light == null ? null : best, token: _ticket(n, dub));
     } catch (e) {
       Diag.log('kinoton', 'prepare-failed', {'error': '$e'});
     }
   }
 
+  /// Played by [KinotonLine]: a file per voice and quality, KINOGO's and HDRezka's alike.
+  static bool _lined(_Option o) => o.provider == Provider.kinoton || o.provider == Provider.rezka;
+
   void _kinoton({int? dub, int? height}) {
     final c = current;
-    if (error == null && c?.provider == Provider.kinoton && (dub == null || dub == c!.dub) && (height == null || height == c!.height && _kinotonAuto(c) == null)) {
+    final p = c?.provider == Provider.rezka ? Provider.rezka : Provider.kinoton;
+    if (error == null && c?.provider == p && (dub == null || dub == c!.dub) && (height == null || height == c!.height && _kinotonAuto(c) == null)) {
       if (height != null) {
         preferredHeight = height;
         _kinotonPicked = true;
@@ -3558,17 +3614,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _markSwitch(current, _here);
     if (dub != null) {
       preferredDub = dub;
-      final ds = current?.provider == Provider.kinoton ? current!.source.dubs : const <Dub>[];
-      _remember(Provider.kinoton, dub < ds.length ? ds[dub].name : savedDub);
+      final ds = current?.provider == p ? current!.source.dubs : const <Dub>[];
+      _remember(p, dub < ds.length ? ds[dub].name : savedDub);
     }
     if (height != null) {
       preferredHeight = height;
       _kinotonPick();
     }
-    preferred = Provider.kinoton;
+    preferred = p;
     final at = _here;
     options = _optionsFor(episode);
-    optionIndex = options.indexWhere((o) => o.provider == Provider.kinoton).clamp(0, options.length - 1);
+    optionIndex = options.indexWhere(_lined).clamp(0, options.length - 1);
     _openOption(at: at > Duration.zero ? at : null);
   }
 
@@ -3635,6 +3691,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   /// A player gets one row; its variants are listed under quality.
+  /// The catalogue decides who plays; only the copy on the device is a choice beside it.
+  bool get _pickable => _playerRows.length > 1 && options.any((x) => x.offline || x.progressive);
+
   List<_Option> get _playerRows {
     final o = current, rows = <_Option>[], seen = <String>{};
     for (final x in options) {
@@ -3711,7 +3770,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           }
         }
         final d = _dl;
-        if (o != null && !o.offline) {
+        if (o != null && !o.offline && o.provider != Provider.rezka) {
           children.add(ListTile(
             dense: true,
             leading: Icon(
@@ -3765,7 +3824,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ]),
           ));
         }
-        if (options.length > 1) {
+        if (_pickable) {
           children.add(title('ПЛЕЕР'));
           for (final x in _playerRows) {
             children.add(item(_playerLabel(x), x == o, () => _choose(x), player: x.offline || x.progressive ? null : x.provider.title));
@@ -3793,7 +3852,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             children.add(item(dubs[i].name, i == o.dub, () => _ccdn(i)));
           }
         }
-        if (o != null && o.provider == Provider.kinoton && !o.offline) {
+        if (o != null && _lined(o) && !o.offline) {
           final dubs = o.source.dubs;
           if (dubs.length > 1) {
             children.add(title('ОЗВУЧКА'));
@@ -4083,7 +4142,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             tooltip: 'Следующая серия',
             icon: const Icon(CupertinoIcons.forward_end_fill, color: Colors.white),
             onPressed: () => _go(index + 1)),
-      if (!narrow && o != null) _downloadButton(dense),
+      if (!narrow && o != null && o.provider != Provider.rezka) _downloadButton(dense),
       ListenableBuilder(
         listenable: party,
         builder: (_, _) => party.active

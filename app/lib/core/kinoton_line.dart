@@ -778,7 +778,9 @@ class KinotonLine {
         final from = a + out.length;
         final ranged = b != null || out.isNotEmpty;
         if (ranged) req.headers.set(HttpHeaders.rangeHeader, 'bytes=$from-${b ?? ''}');
-        final r = await req.close().timeout(const Duration(seconds: 12));
+        final asked = DateTime.now();
+        final r = await req.close().timeout(host.patience);
+        host.answered(DateTime.now().difference(asked));
         if (r.isRedirect) {
           final to = r.headers.value(HttpHeaders.locationHeader);
           await r.drain<void>().timeout(const Duration(seconds: 8));
@@ -1076,6 +1078,14 @@ class _Host {
   final Future<Socket> Function(String host, int port, bool tls)? Function() dialer;
 
   static const _most = 2;
+
+  /// How long an answer may take to begin. A server that has answered in half a second and now says
+  /// nothing is asked again soon: HDRezka's took a question in and kept the picture still for 12 s
+  /// (01.01.2027). On a slow line, where answers take long, all 12 s are given.
+  Duration get patience => _usual == null ? const Duration(seconds: 12) : Duration(milliseconds: (_usual!.inMilliseconds * 8).clamp(4000, 12000));
+  Duration? _usual;
+  void answered(Duration took) => _usual = _usual == null || took > _usual! ? took : (_usual! * 3 + took) ~/ 4;
+
   final _free = <_Line>[];
   final _waiting = <Completer<_Line>>[];
   var _open = 0;

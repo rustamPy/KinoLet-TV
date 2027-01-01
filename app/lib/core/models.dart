@@ -71,14 +71,18 @@ class Person {
 }
 
 class PlayerTab {
-  PlayerTab({required this.name, required this.source, required this.url});
+  PlayerTab({required this.name, required this.source, required this.url, this.rezka});
+
+  /// HDRezka: the voices and episodes its page names (RezkaPlayback.read).
+  final Map<String, dynamic>? rezka;
   final String name;
   final String source;
   final String url;
 
-  Map<String, dynamic> toJson() => {'name': name, 'source': source, 'url': url};
+  Map<String, dynamic> toJson() => {'name': name, 'source': source, 'url': url, 'rezka': ?rezka};
   factory PlayerTab.fromJson(Map<String, dynamic> j) =>
-      PlayerTab(name: j['name'] ?? '', source: j['source'] ?? '', url: j['url'] ?? '');
+      PlayerTab(name: j['name'] ?? '', source: j['source'] ?? '', url: j['url'] ?? '',
+          rezka: (j['rezka'] as Map?)?.cast<String, dynamic>());
 }
 
 class MediaDetail {
@@ -192,7 +196,8 @@ enum Provider {
   alloha('ACDN', ''),
   veon('VEON', 'https://player.shortener2.link/'),
   // Not a site player: a release on the trackers, found by the app itself (TorrentAuto).
-  torrent('TORRENT', '');
+  torrent('TORRENT', ''),
+  rezka('HDRezka', 'https://rezka.ag/');
 
   const Provider(this.title, this.referer);
   final String title;
