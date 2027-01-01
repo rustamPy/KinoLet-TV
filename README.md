@@ -22,7 +22,7 @@
 
 Нужны телевизор Samsung **2021 года или новее** (Tizen 6.0+), компьютер в той же сети и бесплатная учётная запись Samsung.
 
-# 🍎 Mac
+# Mac
 
 Открой «Терминал», вставь команду и нажми Enter:
 
@@ -32,7 +32,7 @@ curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/insta
 
 Перетащи **Vzor Tizen Installer** в папку Applications и запусти его оттуда.
 
-# 🪟 Windows
+# Windows
 
 Открой PowerShell, вставь команду и нажми Enter:
 
@@ -42,7 +42,7 @@ irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 
 
 Установщик скачается и откроется сам.
 
-# 📺 Дальше в установщике
+# Дальше в установщике
 
 1. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
 2. Нажми «Установить Vzor Tizen» и войди в Samsung на открывшейся странице. Остальное программа сделает сама.
