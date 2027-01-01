@@ -1113,7 +1113,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // after 480p there was no way back up.
       final all = {for (final v in o.source.dubs[o.dub].variants) v.height}.toList()..sort((a, b) => b.compareTo(a));
       if (all.length < 2) return const [];
-      return [for (final h in all) (label: '${h}p', on: h == o.height, pick: () => _kinoton(height: h))];
+      final auto = _kinotonAuto(o) != null, now = _kinotonNow;
+      return [
+        if (Tizen.on && all.contains(720) && all.first > 720)
+          (label: auto && now != null ? 'Авто (сейчас ${now}p)' : 'Авто', on: auto, pick: _kinotonByLine),
+        for (final h in all) (label: '${h}p', on: !auto && h == o.height, pick: () => _kinoton(height: h)),
+      ];
     }
     final seen = <int>{};
     final links = [
@@ -1309,7 +1314,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
                     const SizedBox(height: 10),
                     Row(children: [
-                      Icon(playing ? CupertinoIcons.play_fill : CupertinoIcons.pause_fill, color: Colors.white, size: 22),
+                      Icon(playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, color: Colors.white, size: 22),
                       const SizedBox(width: 12),
                       Text(formatTime(p.inSeconds.toDouble()), style: const TextStyle(color: Colors.white, fontSize: 14)),
                       const SizedBox(width: 12),
@@ -2038,7 +2043,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     // The line carries this quality: it only starts slowly, and opened again it would start over.
     if (!kinogo && cap >= MediaProxy.shared.heaviest) return;
     if (kinogo && (o.source.dubs.isEmpty ||
-        (KinotonLine.fitting(o.source.dubs[o.dub.clamp(0, o.source.dubs.length - 1)].variants, cap)?.height ?? 1 << 20) >= (o.height ?? 0))) {
+        (KinotonLine.fitting(o.source.dubs[o.dub.clamp(0, o.source.dubs.length - 1)].variants, cap)?.height ?? 1 << 20) >= (_kinotonAuto(o)?.height ?? o.height ?? 0))) {
       return;
     }
     _ccdnWaits = 0;
@@ -2164,6 +2169,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _watchSeek(p);
       _skipInsert(p);
       _offerRating(p);
+      unawaited(_prepareNext(p));
       if (!started && p > Duration.zero) {
         started = true;
         final now = current;
@@ -2892,7 +2898,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     var v = all.where((x) => x.height == o.height).firstOrNull ??
         (ok == null ? null : all.where((x) => x.height < (o.height ?? 0)).firstOrNull ?? all.last);
     final fits = slow ? KinotonLine.fitting(all, fit.$1) : null;
-    if (fits != null && fits.height < (v?.height ?? 1 << 20)) v = fits;
+    // 1080p that turns into 720p by itself needs no lowering to it.
+    if (fits != null && fits.height < (v?.height ?? 1 << 20) && (fits.height < 720 || _kinotonAuto(o) == null)) v = fits;
     if (v == null) return null;
     final i = options.indexWhere((x) => x.provider == Provider.kinoton && !x.offline && !x.progressive && x.height == v!.height);
     if (i >= 0) optionIndex = i;
@@ -3108,11 +3115,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
         }
       });
       try {
-        final open = light != null ? KinotonLine.shared.openList : KinotonLine.shared.open;
-        url = await open(url,
-            token: dubs.isEmpty ? null : dubs[o.dub.clamp(0, dubs.length - 1)].key,
-            height: o.height,
-            gone: () => !mounted || ep != episode || current != o || go != _openings);
+        final token = dubs.isEmpty ? null : dubs[o.dub.clamp(0, dubs.length - 1)].key;
+        bool gone() => !mounted || ep != episode || current != o || go != _openings;
+        final lower = light == null ? null : _kinotonAuto(o);
+        if (lower != null) {
+          url = await KinotonLine.shared.openAuto(
+              light: lower,
+              best: dubs[o.dub].variants.firstWhere((v) => v.height == o.height),
+              token: token,
+              gone: gone,
+              alone: () {
+                // Cut differently: the better one by itself, from the same place.
+                _kinotonAlone.add(o.source.embed);
+                if (gone()) return;
+                final at = _here;
+                _openOption(at: at > Duration.zero ? at : null, quiet: true);
+              });
+        } else {
+          final open = light != null ? KinotonLine.shared.openList : KinotonLine.shared.open;
+          url = await open(url, token: token, height: o.height, gone: gone);
+        }
       } catch (e) {
         if (!mounted || ep != episode || current != o || go != _openings) return;
         Diag.log('player', 'resolve-failed', {'option': o.label, 'error': '$e'});
@@ -3466,9 +3488,67 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _kinotonReach = null;
   }
 
+  /// The lighter quality this film changes to and from by itself ([KinotonLine.openAuto]); null when
+  /// it plays in one: picked by hand, 720p or less, or a TV that can't take the change.
+  StreamVariant? _kinotonAuto(_Option o) {
+    if (!Tizen.on || !Settings.shared.kinotonAuto || _kinotonPicked || _kinotonAlone.contains(o.source.embed)) return null;
+    if (o.provider != Provider.kinoton || o.offline || o.progressive || (o.height ?? 0) <= 720 || o.dub >= o.source.dubs.length) return null;
+    return o.source.dubs[o.dub].variants.where((v) => v.height == 720 && v.hls.contains('.m3u8')).firstOrNull;
+  }
+
+  /// Films whose qualities are cut differently, by their player's address.
+  static final _kinotonAlone = <String>{};
+  int? get _kinotonNow => _castUrl == null ? null : KinotonLine.shared.autoHeight(_castUrl!, player.state.position);
+
+  /// "Auto" picked: the quality goes by the line again.
+  void _kinotonByLine() {
+    final c = current;
+    if (error == null && c != null && _kinotonAuto(c) != null) return _same('auto');
+    _kinotonPicked = false;
+    Settings.shared.setKinotonAuto(true);
+    preferredHeight = null;
+    final at = _here;
+    _markSwitch(c, at);
+    options = _optionsFor(episode);
+    optionIndex = options.indexWhere((o) => o.provider == Provider.kinoton).clamp(0, options.length - 1);
+    _openOption(at: at > Duration.zero ? at : null);
+  }
+
+  /// The episode whose beginning is being made ready, or is.
+  String? _preparedFor;
+
+  /// The last two minutes of an episode, its own film on the device already: the next one's first
+  /// pieces come meanwhile, so it starts almost at once.
+  Future<void> _prepareNext(Duration p) async {
+    final o = current, d = player.state.duration;
+    if (!Tizen.on || !started || o == null || o.provider != Provider.kinoton || o.offline || o.progressive) return;
+    if (index + 1 >= widget.episodes.length || d < const Duration(minutes: 3) || d - p > const Duration(minutes: 2)) return;
+    final held = player.state.buffer;
+    if (held < d - const Duration(seconds: 8) && held - p < const Duration(seconds: 45)) return;
+    final next = widget.episodes[index + 1];
+    if (_preparedFor == next.id) return;
+    _preparedFor = next.id;
+    bool gone() => !mounted || _preparedFor != next.id;
+    try {
+      if (!_kinotonFresh) {
+        await StreamResolver.refresh(Provider.kinoton, o.source.embed, widget.episodes).timeout(const Duration(seconds: 15));
+        _kinotonAt = DateTime.now();
+      }
+      if (gone()) return;
+      final n = _optionsFor(next).firstOrNull;
+      if (n == null || n.provider != Provider.kinoton || n.offline || n.progressive || n.dub >= n.source.dubs.length) return;
+      final dub = n.source.dubs[n.dub], best = dub.variants.where((v) => v.height == n.height).firstOrNull;
+      final light = _kinotonAuto(n), first = light ?? best;
+      if (first == null || !first.hls.contains('.m3u8')) return;
+      await KinotonLine.shared.prepare(first, best: light == null ? null : best, token: dub.key);
+    } catch (e) {
+      Diag.log('kinoton', 'prepare-failed', {'error': '$e'});
+    }
+  }
+
   void _kinoton({int? dub, int? height}) {
     final c = current;
-    if (error == null && c?.provider == Provider.kinoton && (dub == null || dub == c!.dub) && (height == null || height == c!.height)) {
+    if (error == null && c?.provider == Provider.kinoton && (dub == null || dub == c!.dub) && (height == null || height == c!.height && _kinotonAuto(c) == null)) {
       if (height != null) {
         preferredHeight = height;
         _kinotonPicked = true;
@@ -3725,9 +3805,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
           if (variants.map((x) => x.height).toSet().length > 1) {
             children.add(title('КАЧЕСТВО'));
             final seenHeights = <int>{};
+            final auto = _kinotonAuto(o) != null;
             for (final x in variants) {
               if (!seenHeights.add(x.height!)) continue;
-              children.add(item('${x.height}p', x.height == o.height, () => _kinoton(height: x.height)));
+              children.add(item('${x.height}p', !auto && x.height == o.height, () => _kinoton(height: x.height)));
             }
           }
         } else {

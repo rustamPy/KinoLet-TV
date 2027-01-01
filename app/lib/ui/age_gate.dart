@@ -12,13 +12,11 @@ String ageWarning(int mark) => mark >= 18
         'насилие и грубость, и смотрю на свой риск.'
     : 'Мне есть 16 лет. Понимаю, что в фильмах 16+ бывают насилие, грубость и откровенные сцены, и смотрю на свой риск.';
 
-/// True when the viewer may open a title marked [mark]+ (the page's "Возраст"). Asks for the
-/// birth year the first time, and for the warning once per mark.
+/// True when the viewer may open a title marked [mark]+ (the page's "Возраст"). Nothing is asked:
+/// only a birth year given in the profile keeps a younger viewer out.
 Future<bool> ageCheck(BuildContext context, int mark) async {
   if (mark < 16) return true;
-  final st = Settings.shared;
-  final age = st.age;
-  if (age != null && age >= mark && st.ageAccepted >= mark) return true;
+  final age = Settings.shared.age;
   if (age != null && age < mark) {
     await showDialog<void>(
       context: context,
@@ -30,15 +28,12 @@ Future<bool> ageCheck(BuildContext context, int mark) async {
     );
     return false;
   }
-  final ok = await showDialog<bool>(context: context, builder: (_) => AgeDialog(mark: mark));
-  return ok == true;
+  return true;
 }
 
-/// Asks the birth year (when not known) and, for [mark] 16 / 18, the warning to accept.
-/// [mark] 0: only the year (from the profile).
+/// The birth year, from the profile.
 class AgeDialog extends StatefulWidget {
-  const AgeDialog({super.key, this.mark = 0});
-  final int mark;
+  const AgeDialog({super.key});
 
   @override
   State<AgeDialog> createState() => _AgeDialogState();
@@ -46,7 +41,6 @@ class AgeDialog extends StatefulWidget {
 
 class _AgeDialogState extends State<AgeDialog> {
   late final year = TextEditingController(text: Settings.shared.birthYear == 0 ? '' : '${Settings.shared.birthYear}');
-  bool accepted = false;
 
   int? get _year {
     final y = int.tryParse(year.text.trim());
@@ -54,23 +48,11 @@ class _AgeDialogState extends State<AgeDialog> {
     return y != null && y > now - 110 && y <= now - 3 ? y : null;
   }
 
-  int? get _age => _year == null ? null : DateTime.now().year - _year!;
-
   @override
   Widget build(BuildContext context) {
-    final mark = widget.mark;
-    final age = _age;
-    final tooYoung = mark > 0 && age != null && age < mark;
-    final canSave = age != null && !tooYoung && (mark == 0 || accepted);
     return AlertDialog(
-      title: Text(mark > 0 ? 'Фильм $mark+' : 'Год рождения'),
+      title: const Text('Год рождения'),
       content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (mark > 0)
-          const Padding(
-            padding: EdgeInsets.only(bottom: 8),
-            child: Text('Укажи год рождения: фильмы с возрастной отметкой открываются по нему.',
-                style: TextStyle(color: AppColors.secondary)),
-          ),
         // Up and Down leave the field for the remote: a one-line field took them for the caret, so
         // on a TV the checkbox under it couldn't be reached (20.12). The keyboard's "next" goes on too.
         Shortcuts(
@@ -89,34 +71,18 @@ class _AgeDialogState extends State<AgeDialog> {
             decoration: const InputDecoration(labelText: 'Год рождения', hintText: 'например, 2001', counterText: ''),
           ),
         ),
-        if (tooYoung)
-          Padding(
-            padding: const EdgeInsets.only(top: 10),
-            child: Text('Этот фильм $mark+, по возрасту его смотреть нельзя.', style: const TextStyle(color: Colors.redAccent)),
-          )
-        else if (mark > 0 && age != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: accepted,
-              onChanged: (v) => setState(() => accepted = v == true),
-              title: Text(ageWarning(mark), style: const TextStyle(fontSize: 13)),
-            ),
-          ),
       ]),
       actions: [
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Отмена')),
         TextButton(
-          onPressed: !canSave && !(tooYoung && _year != null)
+          onPressed: _year == null
               ? null
               : () {
-                  Settings.shared.setBirthYear(_year!, accepted: accepted ? mark : 0);
+                  Settings.shared.setBirthYear(_year!);
                   Profile.shared.pushBirthYear();
-                  Navigator.pop(context, !tooYoung);
+                  Navigator.pop(context, true);
                 },
-          child: Text(mark > 0 && !tooYoung ? 'Смотреть' : 'Сохранить'),
+          child: const Text('Сохранить'),
         ),
       ],
     );
@@ -148,7 +114,7 @@ Widget birthYearTile(BuildContext context, Widget icon) => ListenableBuilder(
         title: const Text('Год рождения'),
         subtitle: Text(
             Settings.shared.birthYear == 0
-                ? 'Не указан: фильмы 16+ и 18+ спросят его'
+                ? 'Не указан: открываются все фильмы'
                 : '${Settings.shared.birthYear}',
             style: const TextStyle(color: AppColors.secondary, fontSize: 12)),
         trailing: const Icon(CupertinoIcons.pencil, size: 18, color: AppColors.secondary),

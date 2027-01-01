@@ -8,6 +8,7 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 
 import 'diag.dart';
 import 'kinoton_line.dart';
+import 'settings.dart';
 import 'subtitle_lines.dart';
 
 /// Samsung TVs: the TV's own player behind media_kit's [Player], so the player screen stays one for
@@ -199,7 +200,7 @@ class TizenPlayer extends PlatformPlayer {
         _events = _tv.videoEventsFor(id).listen((e) {
           if (mine == _opens && !_gone) unawaited(_event(e));
         }, onError: (Object e) {
-          if (mine == _opens && !_gone) _fail(e);
+          if (mine == _opens && !_gone && !(_ready && _oneQuality(state.position))) _fail(e);
         });
       } catch (e) {
         _init = null;
@@ -282,8 +283,16 @@ class TizenPlayer extends PlatformPlayer {
       final p = await _tv.getPosition(id);
       // Asked before a jump, answered after it: that is the old place.
       if (mine == _opens && !_gone && _jumping == null && state.playing) {
+        final stands = p == state.position;
         _position(p);
         _loaded(p);
+        if (!stands) {
+          _standsSince = null;
+        } else if (DateTime.now().difference(_standsSince ??= DateTime.now()) > const Duration(seconds: 8) &&
+            state.buffer > p + const Duration(seconds: 8)) {
+          _standsSince = null;
+          _oneQuality(p);
+        }
       }
     } catch (_) {
       // Between states the player has no place to tell.
@@ -292,7 +301,23 @@ class TizenPlayer extends PlatformPlayer {
     }
   }
 
+  DateTime? _standsSince;
+
+  /// The film is here and the TV does not go on: when that is at a change of quality, it can't take
+  /// one. Opened again at [at] in a single quality, and so are the films after it.
+  bool _oneQuality(Duration at) {
+    final media = _media;
+    if (media == null || !KinotonLine.shared.stuckOnChange(media.uri, at)) return false;
+    Settings.shared.setKinotonAuto(false);
+    _startAt = at;
+    _picked = (state.track.audio, state.track.video);
+    _buffering(true);
+    unawaited(_load(media, ++_opens));
+    return true;
+  }
+
   Future<void> _letGo() async {
+    _standsSince = null;
     _want = null;
     _jumping = null;
     _clock?.cancel();
@@ -531,7 +556,7 @@ class TizenPlayer extends PlatformPlayer {
     _gone = true;
     _opens++;
     _soon?.cancel();
-    KinotonLine.shared.letGo();
+    KinotonLine.shared.letGo(all: true);
     _life.dispose();
     await _inTurn(_letGo);
     await super.dispose();

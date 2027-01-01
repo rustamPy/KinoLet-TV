@@ -7,11 +7,13 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import 'diag.dart';
+import 'kinoton_auto.dart';
 import 'loopback.dart';
 import 'models.dart';
 import 'net.dart';
 import 'site_relay.dart';
 import 'tizen.dart';
+import 'ts_switch.dart';
 
 /// KINOGO's video, read over connections that are held on to.
 ///
@@ -121,7 +123,217 @@ class KinotonLine {
 
   /// The film as a list of pieces ([hls]), once the list has come: for watching. The plain file
   /// has 20-30 MB of index before its first picture, the list is 60 KB (26.12).
-  Future<String> openList(String hls, {String? token, int? height, bool Function()? gone}) async {
+  Future<String> openList(String hls, {String? token, int? height, bool Function()? gone}) {
+    _auto = null;
+    return _openList(hls, token: token, height: height, gone: gone);
+  }
+
+  /// The film in two qualities behind one list: see [_Auto]. Opens as soon as the [light] one's list
+  /// is here; the [best] one joins when its own is. [alone]: they turned out to be cut differently.
+  Future<String> openAuto({required StreamVariant light, required StreamVariant best, String? token, bool Function()? gone, void Function()? alone}) async {
+    final String address;
+    try {
+      address = await _openList(light.hls, token: token, height: light.height, gone: gone);
+    } catch (e) {
+      if (gone?.call() ?? false) rethrow;
+      Diag.log('kinoton', 'auto-no-light', {'error': '$e'});
+      return openList(best.hls, token: token, height: best.height, gone: gone);
+    }
+    final list = _listOf(address);
+    if (list == null) return address;
+    if (_auto?.list != list || _auto!.alone) {
+      final a = _auto = _Auto(list, _pieces[list]!, _starts[list]!, light.height, best.height);
+      // Read ahead of time as a next episode: those are the light ones.
+      for (final (i, u) in a.low.indexed) {
+        if (_coming.containsKey(u)) a.begins[i] = a.ends[i] = false;
+      }
+    }
+    final a = _auto!;
+    if (a.high == null) unawaited(_addBest(a, best, token, alone));
+    return address;
+  }
+
+  Future<void> _addBest(_Auto a, StreamVariant best, String? token, void Function()? alone) async {
+    for (var tries = 0; tries < 4; tries++) {
+      if (tries > 0) await Future<void>.delayed(const Duration(seconds: 15));
+      bool gone() => !identical(_auto, a);
+      if (gone() || a.high != null) return;
+      try {
+        final list = _listOf(await _openList(best.hls, token: token, height: best.height, gone: gone));
+        if (gone() || list == null) return;
+        final pieces = _pieces[list]!, starts = _starts[list]!;
+        final same = pieces.length == a.low.length && [for (final (i, t) in starts.indexed) (t - a.starts[i]).abs()].every((d) => d < .05);
+        Diag.log('kinoton', 'auto', {'pieces': pieces.length, 'same': same});
+        if (same) {
+          a.high = pieces;
+        } else {
+          _auto = null;
+          alone?.call();
+        }
+        return;
+      } catch (e) {
+        Diag.log('kinoton', 'auto-no-best', {'error': '$e'});
+      }
+    }
+  }
+
+  _Auto? _auto;
+
+  /// The quality at [at] of the film played by [address], when it changes by itself.
+  int? autoHeight(String address, Duration at) {
+    final a = _auto;
+    if (a == null || _listOf(address) != a.list) return null;
+    return a.begins[_pieceAt(a.list, at)] ?? false ? a.best : a.light;
+  }
+
+  /// The player stands still at [at] though the film is here, next to a change of quality: it can't
+  /// take one. From here on the film comes in the better quality only. False: that is not why.
+  bool stuckOnChange(String address, Duration at) {
+    final a = _auto;
+    if (a == null || a.alone || a.high == null || _listOf(address) != a.list) return false;
+    final i = _pieceAt(a.list, at);
+    if (![for (var n = i - 1; n <= i + 3; n++) n].any((n) => a.sent.contains(n) && a.changes(n))) return false;
+    a.alone = true;
+    _next.clear();
+    _wanted = null;
+    _coming.removeWhere((_, p) => p.done && p.waiting == 0);
+    a.forget((_) => false);
+    Diag.log('kinoton', 'auto-off', {'at': at.inSeconds});
+    return true;
+  }
+
+  /// Seconds of film between the picture and piece [i].
+  double _readyFor(_Auto a, int i) => max(0, a.starts[i] - a.at.inMilliseconds / 1000);
+
+  double _long(_Auto a, int i) => i + 1 < a.starts.length ? a.starts[i + 1] - a.starts[i] : 6;
+
+  /// Piece [i] in the quality the line carries now, joined to the one before it.
+  Future<Uint8List> _autoPiece(_Auto a, int i, _Piece p, bool Function() gone) async {
+    final was = a.ends[i - 1], next = a.begins[i + 1];
+    final ready = _readyFor(a, i);
+    final high = a.high != null && (a.alone || (next ?? a.pilot.high(was: was, ready: ready)));
+    a.begins[i] = was ?? high;
+    a.ends[i] = high;
+
+    Future<Uint8List> get(bool high, int n, {_Piece? into, bool Function()? drop}) async {
+      final q = into ?? _Piece();
+      final b = (await _read(_File(high ? a.high![n] : a.low[n]), 0, null, gone, q, drop)).$1;
+      // From its first bytes on, and a little for the asking.
+      if (q.began != null) a.pilot.came(high, b.length, _long(a, n), DateTime.now().difference(q.began!) + const Duration(milliseconds: 300));
+      return b;
+    }
+
+    void note(String what) => Diag.log('kinoton', 'auto-$what', {
+          'n': i,
+          'ready': ready.round(),
+          'mbit': ((a.pilot.speed ?? 0) * 8 / 1e6).toStringAsFixed(1),
+          'need': ((a.pilot.need ?? 0) * 8 / 1e6).toStringAsFixed(1),
+        });
+
+    if (high && was != false || a.alone && high) {
+      final began = DateTime.now();
+      var left = false;
+      bool drop() {
+        if (left) return true;
+        if (a.alone) return false;
+        double since(DateTime t) => DateTime.now().difference(t).inMilliseconds / 1000;
+        return left = a.pilot.late(
+            waited: since(began), quiet: since(p.last ?? began), got: p.length, due: p.due, ready: _readyFor(a, i));
+      }
+
+      // Given to the player only whole: one begun could no longer be changed for a lighter one.
+      p.hold = !a.alone;
+      final late = Completer<Uint8List>();
+      // Looked at by the clock: a silent server gives no occasion to.
+      final watch = Timer.periodic(const Duration(milliseconds: 500), (_) {
+        if (!late.isCompleted && drop()) late.completeError(const HttpException('late'));
+      });
+      try {
+        a.begins[i] = true;
+        return await Future.any([get(true, i, into: p, drop: drop), late.future]);
+      } catch (e) {
+        if (gone() || p.sent || a.alone) rethrow;
+        if (e is _Refused) a.high = null;
+        p.restart();
+        p.due = -1;
+        note(left ? 'late' : 'failed');
+      } finally {
+        watch.cancel();
+        p.hold = false;
+      }
+      a.begins[i] = was ?? false;
+      a.ends[i] = false;
+    } else if (high) {
+      // Up: the light one until a whole picture, the better one from it on. The player at the door
+      // already is given the light one.
+      final light = await get(false, i);
+      Uint8List? joined;
+      try {
+        joined = switchTs(light, await get(true, i, drop: () => p.waiting > 0));
+      } catch (e) {
+        if (gone()) rethrow;
+        if (e is _Refused) a.high = null;
+      }
+      a.begins[i] = false;
+      a.ends[i] = joined != null;
+      note(joined != null ? 'up' : 'not-up');
+      if (joined == null) a.pilot.fell();
+      return joined ?? light;
+    }
+    if (was == true) {
+      a.pilot.fell();
+      note('down');
+      await _turnDown(a, i - 1, get, () => gone() || p.waiting > 0);
+      a.begins[i] = false;
+    }
+    try {
+      return await get(false, i, into: p);
+    } catch (_) {
+      // The light one's server is out of reach: the other quality lies on another.
+      if (gone() || p.sent || a.high == null) rethrow;
+      p.restart();
+      p.due = -1;
+      final b = await get(true, i, into: p);
+      a.begins[i] = a.ends[i] = true;
+      return b;
+    }
+  }
+
+  /// The last better piece, not taken by the player yet, goes over to the light quality at its end.
+  Future<void> _turnDown(_Auto a, int n, Future<Uint8List> Function(bool, int, {_Piece? into, bool Function()? drop}) get, bool Function() leave) async {
+    final held = _coming[a.low[n]];
+    bool taken() => a.sent.contains(n) || held!.waiting > 0 || !identical(_coming[a.low[n]], held);
+    if (held == null || !held.done || a.begins[n] != true || taken()) return;
+    try {
+      final light = await get(false, n, drop: () => leave() || taken());
+      final joined = switchTs(held.from(0), light);
+      if (joined == null || taken()) return;
+      held.finish(joined);
+      a.ends[n] = false;
+    } catch (_) {} // the change shows then, for a moment
+  }
+
+  /// The beginning of what is likely watched next: its list and first pieces, kept until then.
+  Future<void> prepare(StreamVariant v, {StreamVariant? best, String? token}) async {
+    final began = DateTime.now();
+    _prepared.clear();
+    final list = _listOf(await _openList(v.hls, token: token, height: v.height));
+    if (list == null) return;
+    final first = _pieces[list]!.take(2).toList();
+    _prepared.addAll(first);
+    if (best != null) {
+      unawaited(_openList(best.hls, token: token, height: best.height).then((_) {}, onError: (Object _) {}));
+    }
+    for (final u in first) {
+      if (!_prepared.contains(u)) return;
+      await _pieceFor(u).bytes;
+    }
+    Diag.log('kinoton', 'prepared', {'height': v.height, 'ms': Diag.ms(began)});
+  }
+
+  final _prepared = <String>{};
+
+  Future<String> _openList(String hls, {String? token, int? height, bool Function()? gone}) async {
     final began = DateTime.now();
     final tries = [hls];
     if (token != null && height != null && !hls.contains('/$height.mp4')) {
@@ -166,7 +378,7 @@ class KinotonLine {
     await Future.wait([
       for (final v in all)
         if (v.hls.contains('.m3u8'))
-          openList(v.hls, token: token, height: v.height, gone: gone)
+          _openList(v.hls, token: token, height: v.height, gone: gone)
               .timeout(const Duration(seconds: 15))
               .then((_) => ok.add(v.height), onError: (Object _) => false),
     ]);
@@ -271,6 +483,11 @@ class KinotonLine {
     final url = _listOf(address);
     final all = _pieces[url] ?? const <String>[];
     if (url == null || all.isEmpty) return;
+    final a = _auto;
+    if (a != null && a.list == url) {
+      a.at = at;
+      a.forget((i) => _coming.containsKey(a.low[i]));
+    }
     final mine = _wanted = (of: url, pieces: all.skip(_pieceAt(url, at)).take(3).toList(), at: DateTime.now());
     for (final u in mine.pieces) {
       if (!identical(_wanted, mine)) return;
@@ -285,6 +502,7 @@ class KinotonLine {
   /// How far from [at] the film played by [address] is on this device already.
   Duration readyUntil(String address, Duration at) {
     final url = _listOf(address);
+    if (url != null && _auto?.list == url) _auto!.at = at;
     final all = _pieces[url] ?? const <String>[], starts = _starts[url] ?? const <double>[];
     if (starts.length != all.length || all.isEmpty) return at;
     var i = _pieceAt(url!, at);
@@ -297,10 +515,17 @@ class KinotonLine {
   }
 
   /// The film was closed: its reserve is let go of.
-  void letGo() {
+  /// [all]: also what was made ready to be watched next.
+  void letGo({bool all = false}) {
+    if (all) {
+      _prepared.clear();
+      _auto = null;
+    }
     _wanted = null;
     _next.clear();
-    _coming.removeWhere((_, p) => p.done && p.waiting == 0);
+    _coming.removeWhere((u, p) => p.done && p.waiting == 0 && !_prepared.contains(u));
+    final a = _auto;
+    a?.forget((i) => _coming.containsKey(a.low[i]));
   }
 
   _Piece _pieceFor(String url, {bool wait = false}) {
@@ -311,8 +536,9 @@ class KinotonLine {
     }
     final p = _coming[url] = _Piece()..waiting = wait ? 1 : 0;
     // Let go when nobody waits for it and it is no longer the next one (the player jumped).
-    bool gone() => p.waiting == 0 && !_isNext(url) && !_wantedNow.contains(url);
-    p.bytes = _read(_File(url), 0, null, gone, p).then((x) => x.$1);
+    bool gone() => p.waiting == 0 && !_isNext(url) && !_wantedNow.contains(url) && !_prepared.contains(url);
+    final a = _auto, i = a?.index[url];
+    p.bytes = i == null ? _read(_File(url), 0, null, gone, p).then((x) => x.$1) : _autoPiece(a!, i, p, gone);
     p.bytes.then((b) => p.finish(b), onError: (Object _) {
       p.fail();
       if (identical(_coming[url], p)) _coming.remove(url);
@@ -326,7 +552,7 @@ class KinotonLine {
     final keep = _wantedNow;
     for (final e in _coming.entries.toList().reversed) {
       final p = e.value;
-      if (!p.done || p.waiting > 0 || e.key == now || _isNext(e.key) || keep.contains(e.key)) continue;
+      if (!p.done || p.waiting > 0 || e.key == now || _isNext(e.key) || keep.contains(e.key) || _prepared.contains(e.key)) continue;
       behind -= p.length;
       if (behind < 0) _coming.remove(e.key);
     }
@@ -357,8 +583,8 @@ class KinotonLine {
     _pieces.remove(url);
     _pieces[url] = pieces;
     _starts[url] = starts;
-    if (_pieces.length > 4) _starts.remove(_pieces.keys.first);
-    if (_pieces.length > 4) _pieces.remove(_pieces.keys.first);
+    if (_pieces.length > 6) _starts.remove(_pieces.keys.first);
+    if (_pieces.length > 6) _pieces.remove(_pieces.keys.first);
     return out;
   }
 
@@ -385,7 +611,10 @@ class KinotonLine {
       _next[of] = next;
     }
     if (_wantedNow.contains(url)) _wanted = null; // there now
+    _prepared.remove(url);
+    final a = _auto?.list.hashCode.toString() == of ? _auto : null;
     final p = _pieceFor(url, wait: true);
+    if (a != null && i >= 0) a.sent.add(i);
     void onward() {
       if (identical(_next[of], next) && _wantedNow.isEmpty) _fill(of);
     }
@@ -406,7 +635,7 @@ class KinotonLine {
       try {
         p.bytes.then((_) => onward(), onError: (Object _) {}).ignore();
         // Passed on as it comes: waited for whole, a 1080p piece held the picture back for seconds.
-        while (p.due < 0 && !p.over) {
+        while ((p.due < 0 || p.hold) && !p.over) {
           await p.more;
         }
         if (p.due < 0) await p.bytes; // failed, or came without its length told
@@ -419,6 +648,7 @@ class KinotonLine {
           await p.more;
         }
         if (!p.done && p.over) await p.bytes;
+        p.sent = true;
         sock.add(utf8.encode('${head}Content-Type: video/mp2t\r\nContent-Length: ${total - pos}\r\nConnection: close\r\n\r\n'));
         begun = true;
         while (pos < total && waits) {
@@ -450,6 +680,16 @@ class KinotonLine {
 
   /// The link of [height] in the player's own download list.
   Future<String?> _listed(String token, int height) async {
+    final known = _links[(token, height)];
+    if (known != null && DateTime.now().difference(known.$2) < const Duration(minutes: 10)) return known.$1;
+    final url = await _askListed(token, height);
+    if (url != null) _links[(token, height)] = (url, DateTime.now());
+    return url;
+  }
+
+  final _links = <(String, int), (String, DateTime)>{};
+
+  Future<String?> _askListed(String token, int height) async {
     final c = HttpClient()
       ..connectionTimeout = const Duration(seconds: 8)
       ..connectionFactory = Dns.connectV4;
@@ -488,7 +728,8 @@ class KinotonLine {
   }
 
   /// Bytes [a]..[b] of [f] (fewer at its end) and its whole size; all of it when [b] is null.
-  Future<(Uint8List, int)> _read(_File f, int a, int? b, [bool Function()? gone, _Piece? into]) async {
+  Future<(Uint8List, int)> _read(_File f, int a, int? b, [bool Function()? left, _Piece? into, bool Function()? drop]) async {
+    bool gone() => (left?.call() ?? false) || (drop?.call() ?? false);
     final quiet = _quietAt != null && DateTime.now().difference(_quietAt!) < const Duration(minutes: 5);
     var until = DateTime.now().add(f.head != null || dialer != null ? patience : quiet ? _again : _firstContact);
     Object last = TimeoutException('KINOGO');
@@ -497,7 +738,7 @@ class KinotonLine {
     final out = BytesBuilder();
     final began = DateTime.now();
     while (DateTime.now().isBefore(until)) {
-      if (gone?.call() ?? false) throw const HttpException('left');
+      if (gone()) throw const HttpException('left');
       final u = f.at ?? Uri.parse(f.url);
       final host = _hosts.putIfAbsent('${u.scheme}://${u.host}:${u.port}', () => _Host(u, () => dialer));
       final _Line line;
@@ -512,7 +753,7 @@ class KinotonLine {
           _silent[u.host] = DateTime.now();
           f.at = null;
           if (f.head == null) throw KinotonAway(u.host);
-        } else if (f.head == null && !(gone?.call() ?? false)) {
+        } else if (f.head == null && !gone()) {
           _quietAt = DateTime.now();
         }
         last = e;
@@ -523,6 +764,12 @@ class KinotonLine {
       var good = false;
       int? onLine;
       final got = DateTime.now();
+      // Given up, its connection is closed at once: silent, it would hold a place for many seconds.
+      final given = drop == null ? null : Timer.periodic(const Duration(milliseconds: 300), (t) {
+        if (!drop()) return;
+        t.cancel();
+        line.client.close(force: true);
+      });
       try {
         final req = await line.client.getUrl(u).timeout(const Duration(seconds: 8));
         req.followRedirects = false;
@@ -543,7 +790,7 @@ class KinotonLine {
         }
         if (b == null && ranged && r.statusCode == HttpStatus.ok) {
           out.clear(); // it gives no parts
-          into?.restart();
+          if (!(drop?.call() ?? false)) into?.restart();
         }
         if (r.statusCode != HttpStatus.partialContent && !(b == null && r.statusCode == HttpStatus.ok)) {
           // Not a server's bad moment but its answer: the link is old, or from another address.
@@ -552,13 +799,16 @@ class KinotonLine {
         }
         final total = int.tryParse('${r.headers.value(HttpHeaders.contentRangeHeader)}'.split('/').last) ?? 0;
         final due = r.contentLength < 0 ? -1 : out.length + r.contentLength;
-        if (due >= 0) into?.due = due;
+        // Given up meanwhile, it is no longer its to fill.
+        bool mine() => !(drop?.call() ?? false);
+        if (due >= 0 && mine()) into?.due = due;
         // Every connection standing still after exactly 16 KB: something on the way (some VPNs')
         // lets no more through to this server, however often it is tried (26.12).
         onLine = 0;
         await for (final x in _stalling(r, () => onLine! < 20000 ? 4 : 6)) {
           onLine = onLine! + x.length;
           out.add(x);
+          if (!mine()) throw const HttpException('left');
           into?.add(x);
           received += x.length;
         }
@@ -581,6 +831,7 @@ class KinotonLine {
         }
         await Future<void>.delayed(const Duration(milliseconds: 300));
       } finally {
+        given?.cancel();
         host.give(line, good);
       }
     }
@@ -688,6 +939,13 @@ class _Piece {
   late final Future<Uint8List> bytes;
   int waiting = 0;
 
+  /// When its first and last bytes came; whether the player has begun to get it.
+  DateTime? began, last;
+  bool sent = false;
+
+  /// Not for the player until it is whole.
+  bool hold = false;
+
   /// Its whole length, once told.
   int due = -1;
   bool over = false;
@@ -709,6 +967,8 @@ class _Piece {
   }
 
   void add(List<int> x) {
+    last = DateTime.now();
+    began ??= last;
     _parts.add(x);
     _got += x.length;
     _tell();
@@ -745,6 +1005,39 @@ class _Piece {
       at += x.length;
     }
     return out.takeBytes();
+  }
+}
+
+/// One film in two qualities, cut in the same places: the player reads the [light] one's list and
+/// gets each piece in the quality the line carries.
+class _Auto {
+  _Auto(this.list, this.low, this.starts, this.light, this.best) : index = {for (final (i, u) in low.indexed) u: i};
+  final String list;
+  final List<String> low;
+  final List<double> starts;
+  final int light, best;
+  final Map<String, int> index;
+  final pilot = QualityPilot();
+
+  /// The better quality's pieces, once their list is here.
+  List<String>? high;
+
+  /// The player can't take a change: the better quality only.
+  bool alone = false;
+
+  /// Where the picture is.
+  Duration at = Duration.zero;
+
+  /// The quality each piece begins and ends in (true: the better one); the ones given to the player.
+  final begins = <int, bool>{}, ends = <int, bool>{};
+  final sent = <int>{};
+
+  bool changes(int n) => begins[n] != null && (begins[n] != ends[n] || ends[n - 1] != null && ends[n - 1] != begins[n]);
+
+  void forget(bool Function(int) held) {
+    begins.removeWhere((i, _) => !held(i));
+    ends.removeWhere((i, _) => !held(i));
+    sent.removeWhere((i) => !held(i));
   }
 }
 

@@ -68,6 +68,15 @@ class Settings extends ChangeNotifier {
   /// 4pda: it went back to the best each time). Null: the best there is.
   int? quality;
 
+  /// KINOGO on a TV changes its quality by the line's speed; off once the TV could not take a change.
+  bool kinotonAuto = true;
+  void setKinotonAuto(bool v) {
+    if (v == kinotonAuto) return;
+    kinotonAuto = v;
+    _p?.setBool('settings.kinotonAuto', v);
+    notifyListeners();
+  }
+
   /// The AI provider for search: 'pollinations', 'groq', 'gemini', 'openai'.
   String aiProvider = 'pollinations';
 
@@ -104,6 +113,7 @@ class Settings extends ChangeNotifier {
     talkPause = _p!.getBool('settings.talkPause') ?? true;
     plainVideo = _p!.getBool('settings.plainVideo') ?? false;
     quality = _p!.getInt('settings.quality');
+    kinotonAuto = _p!.getBool('settings.kinotonAuto') ?? true;
     aiProvider = _p!.getString('settings.aiProvider') ?? 'pollinations';
     aiKey = _p!.getString('settings.aiKey') ?? '';
     // Clear saved model when it no longer matches the provider's expected format.

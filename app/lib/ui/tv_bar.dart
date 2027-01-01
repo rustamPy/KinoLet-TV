@@ -213,7 +213,7 @@ class TvBar extends StatelessWidget {
               ),
             ),
           Row(children: [
-            Icon(playing ? CupertinoIcons.play_fill : CupertinoIcons.pause_fill, color: Colors.white, size: 20),
+            Icon(playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, color: Colors.white, size: 20),
             const SizedBox(width: 12),
             SizedBox(width: 66, child: Text(time(at), style: const TextStyle(color: Colors.white, fontSize: 16))),
             Expanded(
