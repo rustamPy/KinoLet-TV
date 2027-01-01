@@ -18,21 +18,36 @@
   <img src="docs/tv-menu.jpg" width="49%" alt="Меню">
 </p>
 
-- Два каталога: Kinogo и HDRezka, переключаются в настройках.
-- Выбор озвучки, качества и субтитров, следующая серия включается сама.
-- Списки, оценки и история, вход с телефона по QR-коду, совместный просмотр.
-- Фильмы HDRezka, где все озвучки по подписке Premium, отмечены звёздочкой, их можно скрыть.
-
-## Установка
+# Установка
 
 Нужны телевизор Samsung **2021 года или новее** (Tizen 6.0+), компьютер в той же сети и бесплатная учётная запись Samsung.
 
-1. Скачай установщик:
-   [Mac с чипом Apple](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-apple.dmg) ·
-   [Mac с Intel](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-intel.dmg) ·
-   [Windows 10 и 11](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-windows.exe)
-2. Открой его. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
-3. Нажми «Установить Vzor Tizen» и войди в Samsung на открывшейся странице. Остальное программа сделает сама.
+# 🍎 Mac
+
+Открой «Терминал», вставь команду и нажми Enter:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.sh | sh
+```
+
+Перетащи **Vzor Tizen Installer** в папку Applications и запусти его оттуда.
+
+# 🪟 Windows
+
+Открой PowerShell, вставь команду и нажми Enter:
+
+```powershell
+irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 | iex
+```
+
+Установщик скачается и откроется сам.
+
+# 📺 Дальше в установщике
+
+1. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
+2. Нажми «Установить Vzor Tizen» и войди в Samsung на открывшейся странице. Остальное программа сделает сама.
+
+Без команды: [Mac с чипом Apple](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-apple.dmg) · [Mac с Intel](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-intel.dmg) · [Windows 10 и 11](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-windows.exe)
 
 Чтобы обновить приложение, открой установщик ещё раз.
 
@@ -41,6 +56,13 @@
 - Windows: «Подробнее» → «Выполнить в любом случае».
 
 **Зачем вход в Samsung?** Телевизор принимает только приложения с сертификатом, который Samsung выдаёт для него. Пароль установщик не видит, сертификат остаётся на твоём компьютере.
+
+## Что умеет
+
+- Два каталога: Kinogo и HDRezka, переключаются в настройках.
+- Выбор озвучки, качества и субтитров, следующая серия включается сама.
+- Списки, оценки и история, вход с телефона по QR-коду, совместный просмотр.
+- Фильмы HDRezka, где все озвучки по подписке Premium, отмечены звёздочкой, их можно скрыть.
 
 ## Технические детали
 
