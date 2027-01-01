@@ -139,7 +139,7 @@ class VzorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Vzor',
+      title: 'Vzor Tizen',
       navigatorKey: navKey,
       scaffoldMessengerKey: messengerKey,
       debugShowCheckedModeBanner: false,

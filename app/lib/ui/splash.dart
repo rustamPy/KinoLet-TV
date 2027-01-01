@@ -93,13 +93,14 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   }
 }
 
-/// The Vzor mark alone (brand/vzor-mark.svg).
+/// The Vzor mark (brand/vzor-mark.svg), [size] high, with "TIZEN" under it: larger than in the file,
+/// where it would be 4 px high in the side menu.
 class VzorMark extends StatelessWidget {
   const VzorMark({super.key, this.size = 40});
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: const _MarkPainter());
+  Widget build(BuildContext context) => CustomPaint(size: Size(size, size * 1.38), painter: const _MarkPainter());
 }
 
 class _MarkPainter extends CustomPainter {
@@ -108,7 +109,15 @@ class _MarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     // The mark with its round edges fills 300..856 by 202..822 of the logo's units.
-    final k = size.height / 620;
+    final k = size.width / 620;
+    const word = _LogoPainter._tizenBox;
+    final w = size.width * 1.1 / word.width;
+    canvas.save();
+    canvas.translate((size.width - word.width * w) / 2, size.height - word.height * w);
+    canvas.scale(w);
+    canvas.translate(-word.left, -word.top);
+    canvas.drawPath(_LogoPainter._tizen, Paint()..color = _LogoPainter._paper);
+    canvas.restore();
     canvas.translate((size.width - 556 * k) / 2, 0);
     canvas.scale(k);
     canvas.translate(-300, -202);
@@ -164,6 +173,16 @@ class _LogoPainter extends CustomPainter {
     ..lineTo(828, 512)
     ..lineTo(328, 794)
     ..close();
+
+  /// "TIZEN" under the mark, as in brand/vzor-icon.svg (the mark's units).
+  static const _tizenBox = Rect.fromLTRB(346.5, 870.1, 666.5, 943);
+  static final _tizen = Path()
+    ..addPolygon(const [Offset(346.5, 884.3), Offset(346.5, 870.1), Offset(413.7, 870.1), Offset(413.7, 884.3), Offset(389.5, 884.3), Offset(389.5, 943), Offset(370.7, 943), Offset(370.7, 884.3)], true)
+    ..addPolygon(const [Offset(423.2, 943), Offset(423.2, 870.1), Offset(442, 870.1), Offset(442, 943)], true)
+    ..addPolygon(const [Offset(456.6, 884.3), Offset(456.6, 870.1), Offset(517.9, 870.1), Offset(517.9, 881.5), Offset(478.8, 928.8), Offset(519, 928.8), Offset(519, 943), Offset(455.5, 943), Offset(455.5, 931.6), Offset(494.6, 884.3)], true)
+    ..addPolygon(const [Offset(533.2, 943), Offset(533.2, 870.1), Offset(583.9, 870.1), Offset(583.9, 884.3), Offset(552, 884.3), Offset(552, 897.9), Offset(582, 897.9), Offset(582, 912.1), Offset(552, 912.1), Offset(552, 928.8), Offset(585, 928.8), Offset(585, 943)], true)
+    ..addPolygon(const [Offset(601.2, 943), Offset(601.2, 870.1), Offset(622.2, 870.1), Offset(648.7, 920.1), Offset(648.7, 870.1), Offset(666.5, 870.1), Offset(666.5, 943), Offset(645.5, 943), Offset(619, 893), Offset(619, 943)], true);
+  static const _paper = Color(0xFFF4F1EC);
 
   /// The cut-out as it looks next to the mark (whose outline is rounded 28 out): the triangle's
   /// inner sides moved in by 28, its outer side out by 28, so the two together make a whole play.
@@ -288,6 +307,13 @@ class _LogoPainter extends CustomPainter {
         canvas.drawPath(m.extractPath(0, min(left, m.length)), pen);
         left -= m.length;
       }
+      canvas.restore();
+      // Its place and size in brand/vzor-logo.svg.
+      canvas.save();
+      canvas.translate(140.2, 420.2);
+      canvas.scale(146 / _tizenBox.width);
+      canvas.translate(-_tizenBox.left, -_tizenBox.top);
+      canvas.drawPath(_tizen, Paint()..color = _paper.withValues(alpha: ((write - 0.5) * 2).clamp(0.0, 1.0)));
       canvas.restore();
     }
     if (press > 0) {
