@@ -1,0 +1,178 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using Apps2Samsung.Certificate;
+using Apps2Samsung.Design;
+using Apps2Samsung.Helpers.Core;
+using Apps2Samsung.Install;
+using Apps2Samsung.Interfaces;
+using Apps2Samsung.Models;
+using Apps2Samsung.Sdb;
+using Apps2Samsung.Services;
+using TizenSdb.SdbClient;
+using static VzorInstaller.Text;
+
+namespace VzorInstaller;
+
+/// <summary>A TV on the network and what still has to be done on it (None: ready).</summary>
+public sealed record Tv(string Ip, string Name, string Model, DevModeProblem Problem);
+
+public enum Step { Download, Certificate, Install }
+
+/// <summary>What the window can answer while an install goes on.</summary>
+public interface IAsk
+{
+    void At(Step step, string note, double? part);
+    /// <summary>Before the browser opens for the Samsung sign-in.</summary>
+    Task SignInAsync(CancellationToken ct);
+    /// <summary>The TV has Vzor signed by someone else: only removing it, with its history, lets this one in.</summary>
+    Task<bool> RemoveOldAsync();
+}
+
+public sealed class Engine : IAsyncDisposable
+{
+    private const string Releases = "https://api.github.com/repos/rustamPy/Vzor-Tizen/releases?per_page=30";
+
+    private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromMinutes(10) };
+    private readonly InProcessSdbEngine _sdb = new();
+    private readonly NetworkService _network = new(customIpProvider: () => null, maxConcurrentHosts: 64);
+    private readonly Settings _settings = new();
+
+    public Engine()
+    {
+        Settings.Prepare();
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VzorInstaller");
+        SdbTcpDevice.KeyDirectory = Settings.Folder;
+    }
+
+    /// <summary>macOS has not let this app look at the local network (System Settings, Privacy).</summary>
+    public bool Blocked => _network.LastScanBlockedByOs;
+
+    public string? AddressFor(string? tvIp) =>
+        (tvIp is null ? null : _network.GetLocalIpOnSubnetOf(tvIp)) ?? _network.GetLocalIPAddress();
+
+    public async Task<List<Tv>> FindAsync(CancellationToken ct)
+    {
+        var found = await TizenDeveloperInfo.ScanAsync(_network, ct);
+        return found.Select(Read).OrderBy(t => t.Problem != DevModeProblem.None).ThenBy(t => t.Ip, StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>One address, asked again: after Developer mode was turned on, or typed in by hand. Null: no TV there.</summary>
+    public async Task<Tv?> LookAsync(string ip, CancellationToken ct)
+    {
+        var open = await _network.IsPortOpenAsync(ip, Constants.Ports.TizenDevPort, ct);
+        if (!open && !await _network.IsPortOpenAsync(ip, Constants.Ports.SamsungTvApiPort, ct)) return null;
+        var d = (await TizenDeveloperInfo.EnrichAsync(_network, [new NetworkDevice { IpAddress = ip, DebugPortOpen = open }], ct)).First();
+        return Read(d);
+    }
+
+    private Tv Read(NetworkDevice d)
+    {
+        var mine = _network.GetRelevantLocalIPs().Select(a => a.ToString()).ToList();
+        var problem = TvCardStates.ForDevice(d, mine, AddressFor(d.IpAddress), k => k).Problem;
+        // The TV gives its name as it is in HTML: 65&quot; Neo QLED.
+        return new Tv(d.IpAddress, System.Net.WebUtility.HtmlDecode(d.DeviceName ?? "") is { Length: > 0 } n ? n : "Samsung TV", d.ModelName ?? "", problem);
+    }
+
+    /// <summary>The newest release that carries a .tpk: its address, version and checksum.</summary>
+    private async Task<(string Url, string Name, string? Sha)> LatestAsync(CancellationToken ct)
+    {
+        using var answer = await _http.GetAsync(Releases, ct);
+        answer.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await answer.Content.ReadAsStringAsync(ct));
+        foreach (var release in json.RootElement.EnumerateArray())
+        {
+            if (release.GetProperty("draft").GetBoolean()) continue;
+            foreach (var a in release.GetProperty("assets").EnumerateArray())
+            {
+                var name = a.GetProperty("name").GetString() ?? "";
+                if (!name.EndsWith(".tpk", StringComparison.OrdinalIgnoreCase)) continue;
+                var sha = a.TryGetProperty("digest", out var g) && g.GetString() is { } s && s.StartsWith("sha256:") ? s[7..] : null;
+                return (a.GetProperty("browser_download_url").GetString()!, name, sha);
+            }
+        }
+        throw new InvalidOperationException(T("На GitHub пока нет Vzor для Samsung TV. Можно выбрать файл .tpk вручную.",
+            "GitHub has no Vzor for Samsung TV yet. You can choose a .tpk file by hand."));
+    }
+
+    private async Task DownloadAsync(string to, IAsk ask, CancellationToken ct)
+    {
+        ask.At(Step.Download, T("Ищу последнюю версию на GitHub", "Looking for the newest version on GitHub"), null);
+        var (url, name, sha) = await LatestAsync(ct);
+        using var answer = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+        answer.EnsureSuccessStatusCode();
+        var size = answer.Content.Headers.ContentLength;
+        await using (var from = await answer.Content.ReadAsStreamAsync(ct))
+        await using (var file = File.Create(to))
+        {
+            var buf = new byte[1 << 16];
+            long done = 0;
+            for (int n; (n = await from.ReadAsync(buf, ct)) > 0;)
+            {
+                await file.WriteAsync(buf.AsMemory(0, n), ct);
+                done += n;
+                ask.At(Step.Download, name, size > 0 ? (double)done / size : null);
+            }
+        }
+        if (sha is null) return;
+        await using var check = File.OpenRead(to);
+        if (!Convert.ToHexString(await SHA256.HashDataAsync(check, ct)).Equals(sha, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(T("Файл скачался с ошибкой. Попробуй ещё раз.", "The download is damaged. Try again."));
+    }
+
+    /// <summary>The whole way, from GitHub (or the given file) to Vzor open on the TV.</summary>
+    public async Task InstallAsync(Tv tv, string? file, IAsk ask, CancellationToken ct)
+    {
+        var dir = Directory.CreateTempSubdirectory("vzor-installer-").FullName;
+        try
+        {
+            var package = Path.Combine(dir, "vzor.tpk");
+            if (file is null) await DownloadAsync(package, ask, ct);
+            else File.Copy(file, package);
+
+            ask.At(Step.Certificate, T("Читаю номер телевизора", "Reading the TV's ID"), null);
+            var duid = await TizenDuidReader.ReadAsync(_sdb, tv.Ip);
+            ct.ThrowIfCancellationRequested();
+            var provisioning = new CertificateProvisioningService(new TizenCertificateService(_http, CertificateEndpoints.Default), new SamsungLogin());
+            var made = await provisioning.EnsureAsync(duid, CertificatePrivilegeLevel.Public, Settings.Certificates, Settings.Authorities(),
+                progress: _ => ask.At(Step.Certificate, T("Делаю сертификат для этого телевизора", "Making the certificate for this TV"), null),
+                beforeLoginAsync: (_, c) => ask.SignInAsync(c), ct: ct);
+            var profile = new SigningProfile(made.AuthorP12, made.DistributorP12, made.Password, made.ProfileDir);
+
+            var installer = new PackageInstaller(_sdb, _settings, []);
+            for (var until = DateTime.UtcNow.AddMinutes(20); ;)
+            {
+                // The engine signs the file in place, so every try gets a fresh copy.
+                var copy = Path.Combine(dir, "signed.tpk");
+                File.Copy(package, copy, true);
+                try
+                {
+                    await installer.InstallAsync(tv.Ip, copy, profile,
+                        stage: (s, percent) => ask.At(Step.Install, s switch
+                        {
+                            InstallStage.Sign => T("Подписываю Vzor", "Signing Vzor"),
+                            InstallStage.Open => T("Открываю на телевизоре", "Opening it on the TV"),
+                            _ => T("Ставлю на телевизор", "Installing on the TV"),
+                        }, percent / 100.0),
+                        ct: ct, confirmRemove: ask.RemoveOldAsync);
+                    return;
+                }
+                catch (CertificateNotYetValidException) when (DateTime.UtcNow < until)
+                {
+                    // Samsung may date a new certificate a little ahead, and the TV refuses it until then.
+                    ask.At(Step.Certificate, T("Сертификат начнёт действовать через несколько минут, жду", "The certificate starts working in a few minutes, waiting"), null);
+                    await Task.Delay(TimeSpan.FromSeconds(15), ct);
+                }
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(dir, true); } catch (IOException) { }
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        await _sdb.DisposeAsync();
+        _http.Dispose();
+    }
+}

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Puts Vzor on a Samsung TV from a Mac or a Windows PC: finds the TV, makes its certificate, signs
+       and installs. The TV side is Apps2Samsung.Core (GPL-3.0), fetched by get-engine.sh. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>VzorInstaller</AssemblyName>
+    <Version>1.0.0</Version>
+    <Product>Vzor Installer</Product>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <DebugType>none</DebugType>
+    <EnginePath Condition="'$(EnginePath)' == ''">$(MSBuildThisFileDirectory).engine</EnginePath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.engine/**;out/**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(EnginePath)/Apps2Samsung.Core/Apps2Samsung.Core.csproj" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+  </ItemGroup>
+  <ItemGroup>
+    <AvaloniaResource Include="../app/assets/fonts/*.ttf" Link="fonts/%(Filename)%(Extension)" />
+    <AvaloniaResource Include="../brand/vzor-icon.png" Link="vzor-icon.png" />
+    <!-- Samsung's certificate authorities, which the made certificates are chained to. -->
+    <EmbeddedResource Include="$(EnginePath)/Apps2Samsung.Desktop/Assets/TizenProfile/ca/vd_tizen_dev_author_ca.cer" LogicalName="ca.vd_tizen_dev_author_ca.cer" />
+    <EmbeddedResource Include="$(EnginePath)/Apps2Samsung.Desktop/Assets/TizenProfile/ca/vd_tizen_dev_public2.crt" LogicalName="ca.vd_tizen_dev_public2.crt" />
+    <EmbeddedResource Include="$(EnginePath)/Apps2Samsung.Desktop/Assets/TizenProfile/ca/vd_tizen_dev_partner2.crt" LogicalName="ca.vd_tizen_dev_partner2.crt" />
+  </ItemGroup>
+</Project>

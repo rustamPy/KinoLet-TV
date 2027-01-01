@@ -1,0 +1,24 @@
+# Vzor Installer (installer/) for Mac and Windows, as files to download from the run. Nothing is
+# published. Run: gh workflow run installer.yml [--ref branch]
+name: Vzor Installer build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - run: installer/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vzor-installer
+          path: installer/out/*
+          if-no-files-found: error
