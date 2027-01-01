@@ -35,6 +35,8 @@ public sealed class MainWindow : Window, IAsk
 
     public List<Tv> Tvs = [];
     public Tv? Chosen;
+    /// <summary>What the chosen TV has; null while it is being asked.</summary>
+    public Found? Found;
     public string? File, Problem, Details;
     public string Address = "";
     public Page Page { get; private set; }
@@ -120,10 +122,10 @@ public sealed class MainWindow : Window, IAsk
                     Quiet(T("Удалить старый и поставить новый", "Remove the old one and install"), () => { Show(Page.Working); _remove?.TrySetResult(true); }));
                 break;
             case Page.Done:
-                Add(Head(T("Vzor Tizen установлен", "Vzor Tizen is installed")),
+                Add(Head(Rewriting ? T("Vzor Tizen переустановлен", "Vzor Tizen is reinstalled") : Updating ? T("Vzor Tizen обновлён", "Vzor Tizen is updated") : T("Vzor Tizen установлен", "Vzor Tizen is installed")),
                     Say(T($"Он открывается на телевизоре «{Chosen?.Name}». Потом ищи его в Apps.", $"It is opening on “{Chosen?.Name}”. Later, find it in Apps.")),
-                    Say(T("Когда выйдет новая версия, открой эту программу и нажми «Установить» ещё раз. Списки и история останутся.",
-                        "When a new version comes out, open this app and press Install again. Your lists and history stay.")),
+                    Say(T("Когда выйдет новая версия, открой эту программу: она сама её найдёт и предложит обновить. Списки и история останутся.",
+                        "When a new version comes out, open this app: it finds it and offers the update. Your lists and history stay.")),
                     Primary(T("Закрыть", "Close"), Close));
                 break;
             case Page.Failed:
@@ -140,10 +142,13 @@ public sealed class MainWindow : Window, IAsk
         var tv = Chosen!;
         if (tv.Problem == DevModeProblem.None)
         {
-            Add(Head(T("Телевизор готов", "The TV is ready")), TvCard(tv),
-                Say(T("Программа скачает Vzor Tizen, сделает сертификат и поставит приложение. Не выключай телевизор.",
-                    "The app will download Vzor Tizen, make the certificate and install it. Keep the TV on.")),
-                Primary(T("Установить Vzor Tizen", "Install Vzor Tizen"), Install));
+            if (Found is null)
+            {
+                Add(Head(T("Проверяю телевизор", "Checking the TV")), TvCard(tv),
+                    Say(T("Смотрю, есть ли на нём Vzor Tizen и нет ли новой версии.", "Looking for Vzor Tizen on it and for a newer version.")), Busy());
+                return;
+            }
+            Ready(tv, Found);
             Add(File is null
                 ? Quiet(T("Установить из файла .tpk", "Install from a .tpk file"), PickFile)
                 : Small(T("Из файла: ", "From the file: ") + Path.GetFileName(File)), Quiet(T("Другой телевизор", "Another TV"), () => Show(Page.Tvs)));
@@ -171,9 +176,56 @@ public sealed class MainWindow : Window, IAsk
         Add(Busy(), Small(T("Жду телевизор. Дальше программа перейдёт сама.", "Waiting for the TV. The app will go on by itself.")), Quiet(T("Назад", "Back"), () => Show(Page.Tvs)));
     }
 
+    /// <summary>Install, update, or nothing to do: by what the TV has and what is on GitHub.</summary>
+    private void Ready(Tv tv, Found f)
+    {
+        if (File is not null)
+        {
+            Add(Head(T("Телевизор готов", "The TV is ready")), TvCard(tv));
+            if (f.OnTv is not null) Add(Say(T($"На телевизоре сейчас версия {f.OnTv}. Файл встанет поверх неё.", $"The TV has version {f.OnTv} now. The file will be installed over it.")));
+            Add(Primary(T("Установить из файла", "Install from the file"), Install));
+        }
+        else if (f.IsNew)
+            Add(Head(T("Есть обновление", "Update available")), TvCard(tv),
+                Say(T($"На телевизоре версия {f.OnTv}, новая: {f.Newest}.", $"The TV has version {f.OnTv}. The new one is {f.Newest}."), Ink),
+                Say(T("Списки и история останутся. Не выключай телевизор.", "Your lists and history stay. Keep the TV on.")),
+                Primary(T($"Обновить до {f.Newest}", $"Update to {f.Newest}"), Install), Again());
+        else if (f.IsCurrent)
+            Add(Head(T("Всё уже обновлено", "You're up to date")), TvCard(tv),
+                Say(T($"На телевизоре последняя версия Vzor Tizen: {f.OnTv}.", $"The TV has the newest Vzor Tizen: {f.OnTv}."), Ink),
+                Primary(T("Закрыть", "Close"), Close), Again(),
+                Small(T("Переустановка запишет приложение поверх. Списки и история останутся.", "Reinstalling writes the app over the one on the TV. Your lists and history stay.")));
+        else if (f.OnTv is not null)
+            Add(Head(T("Vzor Tizen уже установлен", "Vzor Tizen is installed")), TvCard(tv),
+                Say(T($"На телевизоре версия {f.OnTv}. Проверить, есть ли новая, не удалось: GitHub не отвечает.", $"The TV has version {f.OnTv}. Could not check for a newer one: GitHub does not answer.")),
+                Primary(T("Проверить ещё раз", "Check again"), () => Choose(tv)));
+        else
+        {
+            Add(Head(T("Телевизор готов", "The TV is ready")), TvCard(tv));
+            if (f.Earlier is not null)
+                Add(Say(T($"На телевизоре есть прежний Vzor ({f.Earlier}). Обновить его нельзя: у нового Vzor Tizen другой номер приложения, и телевизор поставит его рядом.",
+                        $"The TV has an earlier Vzor ({f.Earlier}). It can't be updated: the new Vzor Tizen has another app ID, so the TV puts it next to the old one."), Ink),
+                    Say(T("Списки появятся в новом, когда войдёшь по почте. Сначала войди в старом, чтобы они сохранились. Потом старый можно удалить на телевизоре.",
+                        "Your lists appear in the new one after you sign in by email. Sign in on the old one first, so they are saved. Then you can delete the old one on the TV.")));
+            else
+                Add(Say(T("Программа скачает Vzor Tizen, сделает сертификат и поставит приложение. Не выключай телевизор.",
+                    "The app will download Vzor Tizen, make the certificate and install it. Keep the TV on.")));
+            if (!f.Known) Add(Small(T("Телевизор не сказал, какие приложения на нём есть. Если Vzor Tizen уже стоит, он обновится.",
+                "The TV did not say which apps it has. If Vzor Tizen is already there, it is updated.")));
+            Add(Primary(T("Установить Vzor Tizen", "Install Vzor Tizen"), Install));
+        }
+    }
+
+    private bool Updating => Found?.OnTv is not null;
+
+    /// <summary>The app is being written over itself on request, not because it is old.</summary>
+    public bool Rewriting;
+
+    private Button Again() => Primary(T("Переустановить", "Reinstall"), () => { Rewriting = true; Install(); }, false);
+
     private void Working()
     {
-        Add(Head(T("Ставлю Vzor Tizen", "Installing Vzor Tizen")));
+        Add(Head(Rewriting ? T("Переустанавливаю Vzor Tizen", "Reinstalling Vzor Tizen") : Updating ? T("Обновляю Vzor Tizen", "Updating Vzor Tizen") : T("Ставлю Vzor Tizen", "Installing Vzor Tizen")));
         foreach (var (step, name) in new[] { (Step.Download, T("Скачать Vzor Tizen", "Download Vzor Tizen")), (Step.Certificate, T("Сделать сертификат", "Make the certificate")), (Step.Install, T("Поставить на телевизор", "Install on the TV")) })
         {
             var (mark, color) = step < _step ? ("✓", Good) : step == _step ? ("●", Accent) : ("○", Dim);
@@ -198,6 +250,8 @@ public sealed class MainWindow : Window, IAsk
     private async void Choose(Tv tv)
     {
         Chosen = tv;
+        Found = null;
+        Rewriting = false;
         Address = _engine?.AddressFor(tv.Ip) ?? "";
         Show(Page.Guide);
         // The TV goes away for its restart and comes back with its mode changed: keep asking.
@@ -210,6 +264,11 @@ public sealed class MainWindow : Window, IAsk
             Chosen = now;
             Show(Page.Guide);
         }
+        if (Page != Page.Guide || Chosen?.Ip != tv.Ip) return;
+        var found = await Task.Run(() => _engine!.CheckAsync(tv, CancellationToken.None));
+        if (Page != Page.Guide || Chosen?.Ip != tv.Ip) return;
+        Found = found;
+        Show(Page.Guide);
     }
 
     private async void Install()

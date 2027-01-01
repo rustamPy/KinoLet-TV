@@ -16,6 +16,24 @@ namespace VzorInstaller;
 /// <summary>A TV on the network and what still has to be done on it (None: ready).</summary>
 public sealed record Tv(string Ip, string Name, string Model, DevModeProblem Problem);
 
+/// <summary>Vzor Tizen on a TV and on GitHub. <paramref name="Known"/> is false when the TV did not list its apps.</summary>
+/// <param name="OnTv">The version installed; null: not installed.</param>
+/// <param name="Earlier">A Vzor under the ID used before com.rustampy.vzor-tizen: to the TV another app, so it is not updated.</param>
+/// <param name="Newest">The version on GitHub; null: could not be looked up.</param>
+public sealed record Found(bool Known, string? OnTv, string? Earlier, string? Newest)
+{
+    public bool IsNew => OnTv is not null && Newest is not null && Number(Newest) > Number(OnTv);
+    public bool IsCurrent => OnTv is not null && Newest is not null && Number(Newest) <= Number(OnTv);
+
+    /// <summary>"v1.0" and "1.0.0" are the same version.</summary>
+    internal static Version Number(string s)
+    {
+        var n = System.Text.RegularExpressions.Regex.Matches(s, @"\d+").Select(m => int.TryParse(m.Value, out var x) ? x : 0).Take(4).ToList();
+        while (n.Count < 4) n.Add(0);
+        return new Version(n[0], n[1], n[2], n[3]);
+    }
+}
+
 public enum Step { Download, Certificate, Install }
 
 /// <summary>What the window can answer while an install goes on.</summary>
@@ -31,6 +49,8 @@ public interface IAsk
 public sealed class Engine : IAsyncDisposable
 {
     private const string Releases = "https://api.github.com/repos/rustamPy/Vzor-Samsung-TV/releases?per_page=30";
+
+    public const string AppId = "com.rustampy.vzor-tizen", EarlierId = "com.nanomolydev.vzor";
 
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromMinutes(10) };
     private readonly InProcessSdbEngine _sdb = new();
@@ -91,8 +111,33 @@ public sealed class Engine : IAsyncDisposable
         return new Tv(d.IpAddress, System.Net.WebUtility.HtmlDecode(d.DeviceName ?? "") is { Length: > 0 } n ? n : "Samsung TV", d.ModelName ?? "", problem);
     }
 
+    /// <summary>What is on the TV and what is newer on GitHub. Never throws for a TV or a site that does not answer.</summary>
+    public async Task<Found> CheckAsync(Tv tv, CancellationToken ct)
+    {
+        async Task<IReadOnlyList<InstalledApp>?> Listed()
+        {
+            try
+            {
+                await FreeTvAsync(tv.Ip);
+                return TizenInstalledApps.ParseOrThrow(await _sdb.AppsAsync(tv.Ip));
+            }
+            catch (Exception) { return null; }
+        }
+        async Task<string?> Newest()
+        {
+            try { return (await LatestAsync(ct)).Version; }
+            catch (Exception) { return null; }
+        }
+        var limit = TimeSpan.FromSeconds(20);
+        var (listed, newest) = (Listed(), Newest());
+        try { await Task.WhenAll(listed, newest).WaitAsync(limit, ct); } catch (TimeoutException) { }
+        var apps = listed.IsCompletedSuccessfully ? listed.Result : null;
+        string? VersionOf(string id) => apps?.FirstOrDefault(a => a.TizenId.Equals(id, StringComparison.OrdinalIgnoreCase))?.Version;
+        return new Found(apps is not null, VersionOf(AppId), VersionOf(EarlierId), newest.IsCompletedSuccessfully ? newest.Result : null);
+    }
+
     /// <summary>The newest release that carries a .tpk: its address, version and checksum.</summary>
-    private async Task<(string Url, string Name, string? Sha)> LatestAsync(CancellationToken ct)
+    private async Task<(string Url, string Name, string? Sha, string Version)> LatestAsync(CancellationToken ct)
     {
         using var answer = await _http.GetAsync(Releases, ct);
         answer.EnsureSuccessStatusCode();
@@ -105,7 +150,7 @@ public sealed class Engine : IAsyncDisposable
                 var name = a.GetProperty("name").GetString() ?? "";
                 if (!name.EndsWith(".tpk", StringComparison.OrdinalIgnoreCase)) continue;
                 var sha = a.TryGetProperty("digest", out var g) && g.GetString() is { } s && s.StartsWith("sha256:") ? s[7..] : null;
-                return (a.GetProperty("browser_download_url").GetString()!, name, sha);
+                return (a.GetProperty("browser_download_url").GetString()!, name, sha, (release.GetProperty("tag_name").GetString() ?? "").TrimStart('v'));
             }
         }
         throw new InvalidOperationException(T("На GitHub пока нет Vzor Tizen для Samsung TV. Можно выбрать файл .tpk вручную.",
@@ -115,7 +160,7 @@ public sealed class Engine : IAsyncDisposable
     private async Task DownloadAsync(string to, IAsk ask, CancellationToken ct)
     {
         ask.At(Step.Download, T("Ищу последнюю версию на GitHub", "Looking for the newest version on GitHub"), null);
-        var (url, name, sha) = await LatestAsync(ct);
+        var (url, name, sha, _) = await LatestAsync(ct);
         using var answer = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         answer.EnsureSuccessStatusCode();
         var size = answer.Content.Headers.ContentLength;

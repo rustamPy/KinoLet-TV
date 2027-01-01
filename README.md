@@ -81,7 +81,7 @@ irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 
 
 </details>
 
-Чтобы обновить Vzor Tizen, открой Vzor Tizen Installer и нажми «Установить Vzor Tizen» ещё раз.
+Чтобы обновить Vzor Tizen, открой Vzor Tizen Installer: он сам посмотрит, какая версия стоит на телевизоре, и предложит обновить, если вышла новая. Кнопка «Переустановить» записывает приложение поверх, даже если версия последняя.
 
 **Компьютер предупреждает о неизвестной программе.** У Vzor Tizen Installer нет платной подписи Apple и Microsoft, поэтому в первый раз нужно разрешить его вручную.
 
