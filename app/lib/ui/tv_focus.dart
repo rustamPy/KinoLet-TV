@@ -1,4 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'widgets.dart' show Orientation2;
 
 /// Where Right from the rail lands in a tab: the control last used on its top page, else the one
 /// nearest the page's top left corner. Worked out from the tree: a focus request takes effect only
@@ -35,6 +40,42 @@ FocusNode? tvLanding(FocusNode nav) {
 /// The text field that has the focus, if it is one.
 EditableTextState? focusedField() =>
     FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>();
+
+/// The Samsung keyboard. While a field is connected to it the TV takes OK for itself, as "done" or as
+/// a new line, even with the keyboard closed: after Back out of it nothing could open it again
+/// (02.01). So a field whose keyboard is closed is let go, keeps the focus, and gets OK as a key.
+class TvKeyboard {
+  static const _panel = EventChannel('tizen/internal/inputpanel');
+  static StreamSubscription<dynamic>? _states;
+  static Timer? _closed;
+
+  static void listen() => _states ??= _panel.receiveBroadcastStream().listen(
+        (e) => state(e is Map ? '${e['state']}' : ''),
+        onError: (Object _) {}, // not told: as before
+      );
+
+  /// "hide" also comes between two fields, with "show" right after it.
+  @visibleForTesting
+  static void state(String s) {
+    _closed?.cancel();
+    if (s == 'hide') _closed = Timer(const Duration(milliseconds: 300), release);
+  }
+
+  static void release() {
+    _closed?.cancel();
+    final f = focusedField();
+    if (f == null) return;
+    SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+    SystemChannels.textInput.invokeMethod<void>('TextInput.clearClient');
+    final node = f.widget.focusNode;
+    // Takes the focus off too; asked back before that is applied, so nothing opens anew.
+    f.connectionClosed();
+    node.requestFocus();
+  }
+}
+
+/// On a TV a field of several lines is one text all the same: its keyboard's OK sends, not a new line.
+TextInputType? get tvLines => Orientation2.tv ? TextInputType.text : null;
 
 /// OK on a text field reached by the arrows opens the keyboard; anywhere else OK is a press.
 class TvKeyboardIntent extends Intent {

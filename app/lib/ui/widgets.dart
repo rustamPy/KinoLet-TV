@@ -607,6 +607,7 @@ class PagedGrid extends StatefulWidget {
 
 class _PagedGridState extends State<PagedGrid> {
   final items = <MediaItem>[];
+  final _scroll = ScrollController();
   int page = 0;
   bool more = true;
   bool loading = false;
@@ -615,6 +616,23 @@ class _PagedGridState extends State<PagedGrid> {
   @override
   void initState() {
     super.initState();
+    _next();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Reads on while little more than half a screen is left below. Asked after each build too: on a
+  /// wide screen the site's ten titles leave nothing to scroll, so scrolling alone never asked.
+  void _fill() {
+    if (!mounted || loading || !more || error != null) return;
+    if (_scroll.hasClients) {
+      final p = _scroll.position;
+      if (!p.hasContentDimensions || p.extentAfter > max(500, p.viewportDimension * .6)) return;
+    }
     _next();
   }
 
@@ -641,12 +659,7 @@ class _PagedGridState extends State<PagedGrid> {
         listenable: Premium.shared,
         builder: (context, _) {
           final shown = Premium.shared.shown(items), waiting = Premium.shared.waiting(items);
-          // With the paid ones gone too few are left to scroll by: the next page at once.
-          if (shown.length < 18 && shown.length < items.length && !waiting && !loading && more && error == null) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _next();
-            });
-          }
+          if (!waiting && !loading && more && error == null) WidgetsBinding.instance.addPostFrameCallback((_) => _fill());
           return _grid(context, shown, loading || waiting);
         },
       );
@@ -656,10 +669,10 @@ class _PagedGridState extends State<PagedGrid> {
     if (items.isEmpty && !loading) return const EmptyView(icon: CupertinoIcons.search, title: 'Ничего не найдено');
     return NotificationListener<ScrollNotification>(
       onNotification: (n) {
-        if (n.metrics.pixels > n.metrics.maxScrollExtent - 800) _next();
+        if (error == null) _fill();
         return false;
       },
-      child: CustomScrollView(slivers: [
+      child: CustomScrollView(controller: _scroll, slivers: [
         if (widget.header != null) SliverToBoxAdapter(child: widget.header),
         SliverPadding(
           padding: const EdgeInsets.all(16),

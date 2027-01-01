@@ -10,6 +10,7 @@ import '../core/library.dart';
 import '../core/settings.dart';
 import 'catalog.dart';
 import 'settings_screen.dart';
+import 'tv_focus.dart' show tvLines;
 import 'widgets.dart';
 
 /// One turn of the talk.
@@ -267,6 +268,7 @@ class _AiScreenState extends State<AiScreen> {
                   controller: field,
                   minLines: 1,
                   maxLines: 4,
+                  keyboardType: tvLines,
                   textInputAction: TextInputAction.send,
                   decoration: InputDecoration(
                     hintText: s == null ? 'Мужик живёт в доме, а вокруг все актёры' : 'Уточни: старее, там был пёс…',

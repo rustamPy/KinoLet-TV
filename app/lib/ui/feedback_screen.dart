@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../core/account.dart';
 import '../core/feedback.dart';
+import 'tv_focus.dart' show tvLines;
 import 'widgets.dart';
 
 class FeedbackScreen extends StatefulWidget {
@@ -63,6 +64,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           autofocus: true,
           minLines: 6,
           maxLines: 14,
+          keyboardType: tvLines,
           maxLength: 5000,
           textCapitalization: TextCapitalization.sentences,
           decoration: InputDecoration(

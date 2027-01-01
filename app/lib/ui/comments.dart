@@ -8,6 +8,7 @@ import '../core/comments.dart';
 import '../core/library.dart';
 import 'avatar.dart';
 import 'library_screen.dart' show AccountScreen;
+import 'tv_focus.dart' show tvLines;
 import 'widgets.dart';
 
 /// Comments under a title: threads newest first, 20 at a time, answers under each thread behind
@@ -525,6 +526,7 @@ class _ComposerState extends State<_Composer> {
               focusNode: widget.focus,
               minLines: 1,
               maxLines: 6,
+              keyboardType: tvLines,
               maxLength: 1000,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(hintText: widget.hint, border: InputBorder.none, counterText: '', isDense: true),

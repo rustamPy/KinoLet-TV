@@ -22,6 +22,12 @@ class _Row {
   _Row(this.title, this.path);
   final String title, path;
   List<MediaItem> items = [];
+
+  /// How far the site's pages are read. A shelf goes on to [most] titles, "Показать все" has the rest.
+  int page = 1;
+  bool more = true, reading = false;
+  static const most = 100;
+  bool get open => more && items.isNotEmpty && items.length < most;
 }
 
 class HomeScreen extends StatefulWidget {
@@ -33,7 +39,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   List<MediaItem> carousel = [];
-  List<MediaItem> latest = [];
+  final newest = _Row('Новинки на сайте', '/');
+  List<MediaItem> get latest => newest.items;
   final rows = [for (final row in SiteClient.provider.rows) _Row(row.name, row.path)];
   /// The viewer's own shelves, and the titles put before the site's own at the top.
   final own = Suggestions();
@@ -94,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
     List<MediaItem> list(Object? v) =>
         v is List ? v.whereType<Map>().map((m) => MediaItem.fromJson(m.cast<String, dynamic>())).toList() : [];
     carousel = list(j['carousel']);
-    latest = list(j['latest']);
+    newest.items = list(j['latest']);
     for (final r in rows) {
       r.items = list((j['rows'] as Map?)?[r.path]);
     }
@@ -117,7 +124,7 @@ class _HomeScreenState extends State<HomeScreen> {
           setState(() {
             // Came empty: what is shown stays, and it is loaded again soon.
             if (p.carousel.isNotEmpty) carousel = p.carousel;
-            if (p.cards.isNotEmpty) latest = p.cards;
+            _firstPage(newest, p, force);
             empty |= p.cards.isEmpty;
           });
         } catch (e) {
@@ -129,7 +136,7 @@ class _HomeScreenState extends State<HomeScreen> {
           try {
             final p = await SiteClient.shared.page('${SiteClient.base}${r.path}', maxAge: maxAge, quiet: quiet);
             empty |= p.cards.isEmpty;
-            if (mounted && p.cards.isNotEmpty) setState(() => r.items = p.cards);
+            if (mounted) setState(() => _firstPage(r, p, force));
           } catch (_) {}
         }(),
     ]);
@@ -162,6 +169,54 @@ class _HomeScreenState extends State<HomeScreen> {
       if (!await own.read() || !mounted) return;
       setState(() => _choose(first: _first.isEmpty, force: true));
     }));
+  }
+
+  /// A shelf's first page came. One already read further stays as it is: the remote may be on it.
+  void _firstPage(_Row r, PageData p, bool force) {
+    if (p.cards.isEmpty || (r.page > 1 && !force)) return;
+    r
+      ..items = p.cards
+      ..page = 1
+      ..more = p.next;
+  }
+
+  /// The next page of a shelf, when the end of what it has comes near.
+  Future<void> _readOn(_Row r) async {
+    if (r.reading || !r.open) return;
+    r.reading = true;
+    try {
+      final had = r.items.length;
+      // A page may hold nothing new: titles move down the site's list while it is read.
+      while (r.items.length == had && r.more) {
+        final p = await SiteClient.shared.page(SiteClient.provider.category(r.path, r.page + 1));
+        final seen = {for (final m in r.items) m.url};
+        r
+          ..page += 1
+          ..more = p.next && p.cards.isNotEmpty
+          ..items = [...r.items, for (final m in p.cards) if (seen.add(m.url)) m];
+      }
+      if (mounted) setState(() {});
+    } catch (_) {
+      // Asked again on the remote's next step.
+    } finally {
+      r.reading = false;
+    }
+  }
+
+  /// A row of posters that reads on when its end comes near, or is in sight from the start.
+  Widget _endless(_Row r) {
+    bool near(ScrollMetrics m) {
+      if (m.axis == Axis.horizontal && m.extentAfter < 600) _readOn(r);
+      return false;
+    }
+
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => near(n.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) => near(n.metrics),
+        child: PosterRow(items: r.items, loading: loading),
+      ),
+    );
   }
 
   /// Wide pictures for the titles at the top, where the screen is wide: an upright cover covers
@@ -201,9 +256,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (any(own.forYou)) TvShelf('Для тебя', items: Premium.shared.shown(own.forYou)),
                     if (any(own.newFilms)) TvShelf('Новое кино', items: Premium.shared.shown(own.newFilms)),
                     if (own.to case final m?) TvShelf('Похоже на «${m.title}»', items: Premium.shared.shown(own.similar)),
-                    if (latest.isNotEmpty || loading) TvShelf('Новинки на сайте', items: Premium.shared.shown(latest)),
-                    for (final r in rows)
-                      if (any(r.items) || loading) TvShelf(r.title, items: Premium.shared.shown(r.items), onAll: () => _openCategory(r.title, r.path)),
+                    for (final r in [newest, ...rows])
+                      if (any(r.items) || loading)
+                        TvShelf(r.title,
+                            items: Premium.shared.shown(r.items),
+                            onAll: () => _openCategory(r.title, r.path),
+                            onEnd: r.open ? () => _readOn(r) : null),
                   ]);
                 }),
       );
@@ -257,13 +315,10 @@ class _HomeScreenState extends State<HomeScreen> {
               SectionHeader(title),
               PosterRow(items: items, loading: false),
             ],
-          const SizedBox(height: 24),
-          const SectionHeader('Новинки на сайте'),
-          PosterRow(items: latest, loading: loading),
-          for (final r in rows) ...[
+          for (final r in [newest, ...rows]) ...[
             const SizedBox(height: 24),
             SectionHeader(r.title, onAll: () => _openCategory(r.title, r.path)),
-            PosterRow(items: r.items, loading: loading),
+            _endless(r),
           ],
         ]),
       ),

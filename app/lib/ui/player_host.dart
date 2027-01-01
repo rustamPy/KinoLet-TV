@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../core/party.dart';
 import '../core/pip.dart';
+import '../core/tizen.dart';
 import '../main.dart' show navKey;
 import 'float_window.dart';
 import 'party_ui.dart' show PartyLoader;
@@ -65,6 +66,7 @@ class PlayerHostState extends State<PlayerHost> {
     super.initState();
     Pip.on.addListener(_pipChanged);
     FocusManager.instance.addListener(_focusChanged);
+    if (Tizen.on) TvKeyboard.listen();
     if (FloatWindow.supported) FocusManager.instance.addEarlyKeyEventHandler(_escape);
     // Someone in the room switched the film while no player is open here: follow them.
     WatchParty.shared.onIdleRemote = (s, who) {
@@ -116,7 +118,7 @@ class PlayerHostState extends State<PlayerHost> {
     // A field the arrows came to waits for OK: its keyboard opened at once and took the next arrow
     // for itself, so from the bottom of a form the first field couldn't be reached (25.12).
     if (Orientation2.tv && focusedField() != null && _arrows.any(HardwareKeyboard.instance.isLogicalKeyPressed)) {
-      SystemChannels.textInput.invokeMethod<void>('TextInput.hide');
+      TvKeyboard.release();
     }
     if (!Orientation2.tv || was == null || now is! FocusScopeNode || was.enclosingScope != now) return;
     final c = was.context;

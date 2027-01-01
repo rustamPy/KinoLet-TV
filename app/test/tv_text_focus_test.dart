@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kinolet/core/account.dart';
+import 'package:kinolet/ui/ai_screen.dart';
+import 'package:kinolet/ui/catalog.dart';
 import 'package:kinolet/ui/library_screen.dart';
 import 'package:kinolet/ui/player_host.dart';
 import 'package:kinolet/ui/tv_focus.dart';
@@ -53,6 +55,43 @@ void main() {
       await t.pumpAndSettle();
       expect(node(t, fields.at(0)).hasFocus, isTrue);
       expect(t.testTextInput.isVisible, isFalse);
+    });
+  }
+
+  for (final (name, screen) in [('search', const SearchScreen() as Widget), ('the AI search', const AiScreen())]) {
+    testWidgets('$name: OK opens the Samsung keyboard again after it was closed', (t) async {
+      t.view
+        ..physicalSize = const Size(1920, 1080)
+        ..devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(app(Scaffold(body: screen)));
+      await t.pump(const Duration(seconds: 1));
+      final field = find.byType(TextField).first;
+      node(t, field).requestFocus();
+      await t.pump();
+      for (var i = 0; i < 3; i++) {
+        await t.sendKeyEvent(LogicalKeyboardKey.select);
+        await t.pump();
+        expect(t.testTextInput.isVisible, isTrue, reason: 'time ${i + 1}');
+        expect(t.testTextInput.hasAnyClients, isTrue);
+        expect((t.testTextInput.setClientArgs!['inputType'] as Map)['name'], 'TextInputType.text', reason: 'OK is no new line');
+        t.testTextInput.enterText('$i');
+        await t.pump();
+        // Back out of the keyboard: the TV only tells that it is gone.
+        TvKeyboard.state('hide');
+        await t.pump(const Duration(milliseconds: 400));
+        expect(t.testTextInput.hasAnyClients, isFalse, reason: 'or the TV keeps OK for itself');
+        expect(node(t, field).hasFocus, isTrue);
+        expect(t.widget<TextField>(field).controller!.text, '$i');
+      }
+      // One field's keyboard after another's: "hide", then "show" at once.
+      await t.sendKeyEvent(LogicalKeyboardKey.select);
+      TvKeyboard.state('hide');
+      TvKeyboard.state('show');
+      await t.pump(const Duration(milliseconds: 400));
+      expect(t.testTextInput.hasAnyClients, isTrue);
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 2));
     });
   }
 

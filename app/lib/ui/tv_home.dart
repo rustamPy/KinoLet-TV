@@ -15,7 +15,7 @@ import 'widgets.dart';
 
 /// A shelf of the TV's home screen.
 class TvShelf {
-  const TvShelf(this.title, {this.items = const [], this.watched, this.onAll});
+  const TvShelf(this.title, {this.items = const [], this.watched, this.onAll, this.onEnd});
   final String title;
   final List<MediaItem> items;
 
@@ -24,6 +24,9 @@ class TvShelf {
 
   /// Everything of the shelf: one more card at its end.
   final VoidCallback? onAll;
+
+  /// The remote comes near the last title and the site has more of them.
+  final VoidCallback? onEnd;
 
   int get titles => watched?.length ?? items.length;
   int get count => titles == 0 ? 0 : titles + (onAll == null ? 0 : 1);
@@ -191,6 +194,7 @@ class _TvHomeState extends State<TvHome> {
         final to = _columnOf(s) + by;
         if (to < 0) return again ? used : KeyEventResult.ignored;
         if (to < s.count) setState(() => _columns[s.title] = to);
+        if (by > 0 && to >= s.titles - 5) s.onEnd?.call();
       case LogicalKeyboardKey.contextMenu:
         _forget();
       case LogicalKeyboardKey.mediaPlay || LogicalKeyboardKey.mediaPlayPause:
