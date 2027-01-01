@@ -126,7 +126,7 @@ class KinotonLine {
     final tries = [hls];
     if (token != null && height != null && !hls.contains('/$height.mp4')) {
       final own = await _listed(token, height);
-      if (own != null) tries.insert(0, listAt(own));
+      if (own != null) tries.insert(0, listAt(own, like: hls));
     }
     for (final u in tries) {
       try {
@@ -180,11 +180,14 @@ class KinotonLine {
     return _pieceAddress(hls, 'film.m3u8');
   }
 
-  /// The list of pieces the storage makes of a plain file.
+  /// The list of pieces the storage makes of a plain file. One file can hold several voices, and only
+  /// the list's name tells them apart ("manifest-v1-a7.m3u8" is the seventh): taken from [like], the
+  /// link of the voice chosen. Plain "manifest.m3u8" is the first one: English played in Russian (1.01).
   @visibleForTesting
-  static String listAt(String mp4) {
+  static String listAt(String mp4, {String like = ''}) {
+    final name = RegExp(r':hls:([^/?]+\.m3u8)').firstMatch(like)?.group(1) ?? 'manifest.m3u8';
     final q = mp4.indexOf('?');
-    return q < 0 ? '$mp4:hls:manifest.m3u8' : '${mp4.substring(0, q)}:hls:manifest.m3u8${mp4.substring(q)}';
+    return q < 0 ? '$mp4:hls:$name' : '${mp4.substring(0, q)}:hls:$name${mp4.substring(q)}';
   }
 
   String _pieceAddress(String url, String name, [String of = '']) =>

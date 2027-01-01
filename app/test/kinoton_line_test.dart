@@ -116,4 +116,12 @@ void main() {
     expect(KinotonLine.listed(body, 480), isNull);
     expect(KinotonLine.listed('{"error":"x"}', 480), isNull);
   });
+
+  test('the voice chosen is kept in the real file of a quality', () {
+    const english = 'https://s/x/720.mp4:hls:manifest-v1-a7.m3u8';
+    expect(KinotonLine.listAt('https://s/y/1080.mp4', like: english), 'https://s/y/1080.mp4:hls:manifest-v1-a7.m3u8');
+    expect(KinotonLine.listAt('https://s/y/1080.mp4?t=1', like: english), 'https://s/y/1080.mp4:hls:manifest-v1-a7.m3u8?t=1');
+    expect(KinotonLine.listAt('https://s/y/1080.mp4', like: 'https://s/x/720.mp4:hls:manifest.m3u8'), 'https://s/y/1080.mp4:hls:manifest.m3u8');
+    expect(KinotonLine.listAt('https://s/y/1080.mp4'), 'https://s/y/1080.mp4:hls:manifest.m3u8');
+  });
 }
