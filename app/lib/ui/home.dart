@@ -10,6 +10,7 @@ import '../core/models.dart';
 import '../core/pictures.dart';
 import '../core/posters.dart';
 import '../core/site.dart';
+import '../core/suggest.dart';
 import 'library_screen.dart';
 import 'art.dart';
 import 'theme.dart';
@@ -39,6 +40,10 @@ class _HomeScreenState extends State<HomeScreen> {
     _Row('Мультфильмы', '/multfilmy/'),
     _Row('Аниме', '/anime/'),
   ];
+  /// The viewer's own shelves, and the titles put before the site's own at the top.
+  final own = Suggestions();
+  List<MediaItem> _first = [];
+  Timer? _choice;
   bool loading = false;
   Object? error;
   /// Tries again by itself while something on the screen stayed empty (no internet yet, a VPN
@@ -50,14 +55,39 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _restore();
+    own.restore();
+    _choose(first: true);
+    WatchHistory.shared.addListener(_changed);
+    Library.shared.addListener(_changed);
     _load();
   }
 
   @override
   void dispose() {
+    WatchHistory.shared.removeListener(_changed);
+    Library.shared.removeListener(_changed);
+    _choice?.cancel();
     _again?.cancel();
     super.dispose();
   }
+
+  List<MediaItem> get _loaded => [for (final r in rows) ...r.items, ...latest, ...carousel];
+
+  /// [force]: there is more to choose from. [first]: also what stands at the top. Otherwise that stays: it may be in hand right now.
+  void _choose({bool first = false, bool force = false}) {
+    if (!own.choose(_loaded, force: first || force) || !first) return;
+    final site = {for (final m in carousel) m.url};
+    _first = [for (final m in own.newFilms) if (!site.contains(m.url) && m.summary.isNotEmpty) m].take(3).toList();
+  }
+
+  /// The list, a mark or the history changed: chosen again a moment later, and not more often than
+  /// that while a film plays (it reports every second).
+  void _changed() => _choice ??= Timer(const Duration(seconds: 3), () {
+        _choice = null;
+        if (mounted) setState(_choose);
+      });
+
+  List<MediaItem> get _top => [..._first, ...carousel];
 
   void _restore() {
     final j = DiskStore.load('home_flutter');
@@ -105,7 +135,10 @@ class _HomeScreenState extends State<HomeScreen> {
         }(),
     ]);
     if (!mounted) return;
-    setState(() => loading = false);
+    setState(() {
+      loading = false;
+      _choose(first: true);
+    });
     if (empty || latest.isEmpty || rows.any((r) => r.items.isEmpty)) {
       // 5, 10, 20, 40 s, then every minute; quiet, so no "not a robot" window pops up each time.
       final wait = Duration(seconds: _tries < 4 ? 5 << _tries : 60);
@@ -124,8 +157,10 @@ class _HomeScreenState extends State<HomeScreen> {
     // The site lists only small covers; the big pictures at the top get the sharp ones from their
     // title pages, in the background once the screen is loaded.
     unawaited(Future.delayed(const Duration(seconds: 2), () async {
-      await Posters.fetch(carousel, (url) => SiteClient.shared.detail(url, quiet: true));
+      await Posters.fetch(_top, (url) => SiteClient.shared.detail(url, quiet: true));
       await _stills();
+      if (!await own.read() || !mounted) return;
+      setState(() => _choose(first: _first.isEmpty, force: true));
     }));
   }
 
@@ -133,7 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
   /// only a part of it. From the title pages just read, one at a time.
   Future<void> _stills() async {
     if (!mounted || !wideLayout(context)) return;
-    for (final m in carousel.take(12).toList()) {
+    for (final m in _top.take(12).toList()) {
       final d = DetailCache.get(m.url);
       if (d == null || Pictures.known(m.url) != null) continue;
       await Pictures.find(m.url, d);
@@ -158,8 +193,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 listenable: Listenable.merge([WatchHistory.shared, Posters.changed]),
                 builder: (context, _) {
                   final h = WatchHistory.shared.entries;
-                  return TvHome(featured: carousel, shelves: [
+                  return TvHome(featured: _top, shelves: [
                     if (h.isNotEmpty) TvShelf('Продолжить просмотр', watched: h.take(15).toList(), onAll: _openHistory),
+                    if (own.forYou.isNotEmpty) TvShelf('Для тебя', items: own.forYou),
+                    if (own.newFilms.isNotEmpty) TvShelf('Новое кино', items: own.newFilms),
+                    if (own.to case final m?) TvShelf('Похоже на «${m.title}»', items: own.similar),
                     if (latest.isNotEmpty || loading) TvShelf('Новинки на сайте', items: latest),
                     for (final r in rows)
                       if (r.items.isNotEmpty || loading) TvShelf(r.title, items: r.items, onAll: () => _openCategory(r.title, r.path)),
@@ -174,8 +212,8 @@ class _HomeScreenState extends State<HomeScreen> {
       body: RefreshIndicator(
         onRefresh: () => _load(force: true),
         child: ListView(padding: const EdgeInsets.only(bottom: 30), children: [
-          if (carousel.isNotEmpty)
-            HeroPager(items: carousel)
+          if (_top.isNotEmpty)
+            HeroPager(items: _top)
           else if (loading)
             Shimmer(width: double.infinity, height: MediaQuery.paddingOf(context).top + 440, radius: 0)
           else
@@ -206,6 +244,16 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
+          for (final (title, items) in [
+            ('Для тебя', own.forYou),
+            ('Новое кино', own.newFilms),
+            if (own.to case final m?) ('Похоже на «${m.title}»', own.similar),
+          ])
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              SectionHeader(title),
+              PosterRow(items: items, loading: false),
+            ],
           const SizedBox(height: 24),
           const SectionHeader('Новинки на сайте'),
           PosterRow(items: latest, loading: loading),

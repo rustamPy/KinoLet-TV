@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vzor/core/detail_cache.dart';
@@ -91,7 +92,7 @@ void _seed() {
   ]);
   save('library', {
     for (var i = 0; i < 9; i++)
-      _url(i): {'media': _item(i), 'status': WatchStatus.values[i % 4].name, 'kind': 'movie', 'added': now - i, 'updated': now - i, 'stars': i},
+      _url(i): {'media': _item(i), 'status': WatchStatus.values[i % 4].name, 'kind': 'movie', 'added': now - i, 'updated': now - i, 'stars': i == 0 ? 0 : i + 2},
   });
   save('pictures', {
     'v': 1,
@@ -196,6 +197,7 @@ void main() {
     _dir = Directory.systemTemp.createTempSync('vzor-ui');
     PathProviderPlatform.instance = _Paths();
     SharedPreferences.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(appName: 'Vzor Tizen', packageName: 'x', version: '1.0.0', buildNumber: '1', buildSignature: '');
     for (final c in ['com.llfbandit.app_links/messages', 'vzor/app']) {
       binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(c), (_) async => null);
     }
@@ -249,6 +251,18 @@ void main() {
     expect(find.text('Главное сегодня'), findsNothing);
     expect(find.text('1 из 4'), findsOneWidget);
     await t.shot('tv-continue');
+    // The viewer's own shelves: nothing of the list or the history on them.
+    await t.remote([down]);
+    await t.shot('tv-for-you');
+    final own = t.widget<TvHome>(find.byType(TvHome)).shelves.where((s) => s.title == 'Для тебя' || s.title.startsWith('Похоже на «')).toList();
+    expect(own, hasLength(2));
+    for (final s in own) {
+      expect(s.items.length, greaterThanOrEqualTo(5));
+      expect([for (final m in s.items) if (Library.shared.status(m.url) != null || WatchHistory.shared.entry(m.url) != null) m.title], isEmpty);
+    }
+    expect(find.text('1 из ${own.first.items.length}'), findsOneWidget);
+    await t.remote([down]);
+    await t.shot('tv-like');
     await t.remote([down, right, right]);
     expect(find.text('3 из 15'), findsOneWidget);
     await t.shot('tv-shelf');
