@@ -118,7 +118,7 @@ Future<void> main(List<String> args) async {
   WatchParty.appVersion = appVersion;
   await Voice.detect();
   Voice.shared; // listens for rooms from the start, to turn voice on as soon as you join one
-  Links.init(args); // invite links: vzor://join/CODE and the join page
+  Links.init(args); // invite links: kinolet://join/CODE
   Diag.log('app', 'launch', {
     'version': appVersion,
     // Linux: the system's libmpv in use (main.cc), or "bundled".
@@ -261,7 +261,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     });
   }
 
-  /// Linux: the check opens in vzor-web's own window; this says so in the app.
+  /// Linux: the check opens in kinolet-web's own window; this says so in the app.
   void _linuxCheck() {
     final m = messengerKey.currentState;
     if (m == null) return;
@@ -444,16 +444,8 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
                     ]),
                   ),
                   TextButton(
-                    onPressed: Updater.shared.installing
-                        ? null
-                        : Updater.shared.available != null
-                            ? Updater.shared.install
-                            : () => restartForPatch(context),
-                    child: Text(Updater.shared.installing
-                        ? 'Скачиваю…'
-                        : Updater.shared.available != null
-                            ? 'Обновить'
-                            : 'Перезапустить'),
+                    onPressed: Updater.shared.available != null ? Updater.shared.install : () => restartForPatch(context),
+                    child: Text(Updater.shared.available != null ? 'Обновить' : 'Перезапустить'),
                   ),
                   IconButton(
                     icon: const Icon(CupertinoIcons.xmark, size: 18, color: AppColors.secondary),

@@ -27,7 +27,7 @@
 Открой «Терминал», вставь команду и нажми Enter:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rustamPy/KinoLet-TV/main/install.sh | sh
 ```
 
 Перетащи **Kinolet Installer** в папку Applications и запусти его оттуда.
@@ -37,7 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/insta
 Открой PowerShell, вставь команду и нажми Enter:
 
 ```powershell
-irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/rustamPy/KinoLet-TV/main/install.ps1 | iex
 ```
 
 Установщик скачается и откроется сам.
@@ -47,7 +47,7 @@ irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 
 1. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
 2. Нажми «Установить Kinolet» и войди в Samsung на открывшейся странице. Остальное программа сделает сама.
 
-Без команды: [Mac с чипом Apple](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-mac-apple.dmg) · [Mac с Intel](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-mac-intel.dmg) · [Windows 10 и 11](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-windows.exe)
+Без команды: [Mac с чипом Apple](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-mac-apple.dmg) · [Mac с Intel](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-mac-intel.dmg) · [Windows 10 и 11](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-windows.exe)
 
 Чтобы обновить приложение, открой установщик ещё раз.
 
@@ -84,7 +84,7 @@ flutter-tizen build tpk --device-profile tv --release
 
 Это неофициальный клиент, он не связан с Samsung, Kinogo и HDRezka. Своих видео и серверов с видео у него нет: всё загружается с сайтов прямо на телевизор, за содержимое отвечают их владельцы.
 
-Основан на [nanomolydev/Vzor](https://github.com/nanomolydev/Vzor). Лицензия [GPL-3.0](LICENSE). Установщик использует код Apps2Samsung, © Patrick Stel и участники, GPL-3.0. Шрифт [Sofia Sans](app/assets/fonts/SofiaSans-OFL.txt), OFL.
+Лицензия [GPL-3.0](LICENSE). Установщик использует код Apps2Samsung, © Patrick Stel и участники, GPL-3.0. Шрифт [Sofia Sans](app/assets/fonts/SofiaSans-OFL.txt), OFL.
 
 
 # ENGLISH
@@ -118,7 +118,7 @@ You need a Samsung TV from **2021 or later** (Tizen 6.0+), a computer connected 
 Open Terminal, paste the following command, and press Enter:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/rustamPy/KinoLet-TV/main/install.sh | sh
 ```
 
 Drag **Kinolet Installer** into the Applications folder and launch it from there.
@@ -128,7 +128,7 @@ Drag **Kinolet Installer** into the Applications folder and launch it from there
 Open PowerShell, paste the following command, and press Enter:
 
 ```powershell
-irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/rustamPy/KinoLet-TV/main/install.ps1 | iex
 ```
 
 The installer will download and launch automatically.
@@ -138,7 +138,7 @@ The installer will download and launch automatically.
 1. The installer will detect your TV and guide you through enabling Developer Mode.
 2. Click "Install Kinolet" and sign in to your Samsung account on the page that opens. The installer will take care of the rest.
 
-Direct downloads: [Mac with Apple Silicon](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-mac-apple.dmg) · [Intel Mac](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-mac-intel.dmg) · [Windows 10 and 11](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-windows.exe)
+Direct downloads: [Mac with Apple Silicon](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-mac-apple.dmg) · [Intel Mac](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-mac-intel.dmg) · [Windows 10 and 11](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-windows.exe)
 
 To update the application, simply launch the installer again.
 
@@ -176,7 +176,7 @@ To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 This is an unofficial client and is not affiliated with Samsung, Kinogo, or HDRezka. It does not host any video content or operate video servers. All content is loaded directly from third-party websites onto the TV. The respective website owners are responsible for their content.
 
-Based on [nanomolydev/Vzor](https://github.com/nanomolydev/Vzor). Licensed under [GPL-3.0](LICENSE).
+Kinolet is a fork of (форк проекта) [Vzor](https://github.com/nanomolydev/Vzor). Licensed under [GPL-3.0](LICENSE).
 
 The installer uses code from Apps2Samsung, © Patrick Stel and contributors, licensed under GPL-3.0.
 

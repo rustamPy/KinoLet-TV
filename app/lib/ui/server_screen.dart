@@ -8,7 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/account.dart';
 import 'widgets.dart';
 
-/// Lets the user keep sync on the shared Vzor server or move it to their own free Supabase project.
+/// Lets the user keep sync on the shared server or move it to their own free Supabase project.
 class ServerScreen extends StatefulWidget {
   const ServerScreen({super.key});
 
@@ -17,7 +17,7 @@ class ServerScreen extends StatefulWidget {
 }
 
 class _ServerScreenState extends State<ServerScreen> {
-  static const guide = 'https://github.com/nanomolydev/vzor/blob/main/supabase/README.md';
+  static const guide = 'https://github.com/rustamPy/KinoLet-TV/blob/main/supabase/README.md';
 
   late final _url = TextEditingController(text: Supabase.isCustom ? Supabase.url : '');
   late final _key = TextEditingController(text: Supabase.isCustom ? Supabase.anonKey : '');

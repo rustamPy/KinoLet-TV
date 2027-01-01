@@ -1,6 +1,6 @@
 -- Lets Claude read feedback (with the logs the app attaches) without the dashboard.
 -- Run once in Supabase → SQL Editor. Works only with the secret token kept on Emil's Mac in
--- ~/.config/vzor/feedback_token; the database stores just its SHA-256.
+-- ~/.config/kinolet/feedback_token; the database stores just its SHA-256.
 
 create extension if not exists pgcrypto;
 

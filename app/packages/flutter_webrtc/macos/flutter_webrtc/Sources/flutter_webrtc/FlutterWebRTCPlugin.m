@@ -1,7 +1,7 @@
 #include <stdatomic.h>
 #import "FlutterWebRTCPlugin.h"
-#include "vzor_denoise.h"
-#include "vzor_echo.h"
+#include "kinolet_denoise.h"
+#include "kinolet_echo.h"
 #import "AudioUtils.h"
 #import "CameraUtils.h"
 
@@ -105,13 +105,13 @@ NSArray<RTC_OBJC_TYPE(RTCVideoCodecInfo) *>* motifyH264ProfileLevelId(
 #import <AudioToolbox/AudioToolbox.h>
 #import <CoreAudio/CoreAudio.h>
 
-/* Vzor: the microphone the person picked. The library's own choice never reaches Apple's voice
+/* Kinolet: the microphone the person picked. The library's own choice never reaches Apple's voice
  * processing (it opens the system's default input whatever was set, 23.12: the iPhone's microphone was
  * picked, the headphones' one recorded), and with voice processing off it fails with -10851. The engine
  * is handed over here just before it starts, and its input is set on the audio unit itself. */
-static NSString* gVzorMicUID = nil;
+static NSString* gKinoletMicUID = nil;
 
-static AudioDeviceID VzorMicDevice(NSString* uid) {
+static AudioDeviceID KinoletMicDevice(NSString* uid) {
   if (uid.length == 0) return kAudioObjectUnknown;
   AudioDeviceID d = kAudioObjectUnknown;
   UInt32 size = sizeof(d);
@@ -121,33 +121,33 @@ static AudioDeviceID VzorMicDevice(NSString* uid) {
   return e == noErr ? d : kAudioObjectUnknown;
 }
 
-@interface VzorMicPicker : NSObject <RTCAudioDeviceModuleDelegate>
+@interface KinoletMicPicker : NSObject <RTCAudioDeviceModuleDelegate>
 + (instancetype)shared;
 @end
 
-@implementation VzorMicPicker
+@implementation KinoletMicPicker
 + (instancetype)shared {
-  static VzorMicPicker* one;
+  static KinoletMicPicker* one;
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    one = [VzorMicPicker new];
+    one = [KinoletMicPicker new];
   });
   return one;
 }
 - (NSInteger)audioDeviceModule:(RTCAudioDeviceModule*)m willStartEngine:(AVAudioEngine*)engine isPlayoutEnabled:(BOOL)play isRecordingEnabled:(BOOL)rec {
   NSString* uid;
-  @synchronized([VzorMicPicker class]) {
-    uid = gVzorMicUID;
+  @synchronized([KinoletMicPicker class]) {
+    uid = gKinoletMicUID;
   }
   if (!rec || uid.length == 0) return 0;
-  AudioDeviceID d = VzorMicDevice(uid);
+  AudioDeviceID d = KinoletMicDevice(uid);
   if (d == kAudioObjectUnknown) {
-    NSLog(@"vzor: the picked microphone is not here, the system's one is used");
+    NSLog(@"kinolet: the picked microphone is not here, the system's one is used");
     return 0;
   }
   AudioUnit unit = engine.inputNode.audioUnit;
   OSStatus e = unit ? AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 1, &d, sizeof(d)) : -1;
-  NSLog(@"vzor: microphone set to device %u: %d", (unsigned)d, (int)e);
+  NSLog(@"kinolet: microphone set to device %u: %d", (unsigned)d, (int)e);
   return 0;
 }
 - (void)audioDeviceModule:(RTCAudioDeviceModule*)m didReceiveSpeechActivityEvent:(NSInteger)e {
@@ -177,34 +177,34 @@ static AudioDeviceID VzorMicDevice(NSString* uid) {
 }
 @end
 
-void VzorPickMicrophone(NSString* uid) {
-  @synchronized([VzorMicPicker class]) {
-    gVzorMicUID = [uid copy];
+void KinoletPickMicrophone(NSString* uid) {
+  @synchronized([KinoletMicPicker class]) {
+    gKinoletMicUID = [uid copy];
   }
 }
-id<RTCAudioDeviceModuleDelegate> VzorMicObserver(void) {
-  return [VzorMicPicker shared];
+id<RTCAudioDeviceModuleDelegate> KinoletMicObserver(void) {
+  return [KinoletMicPicker shared];
 }
 #endif
 
-#define VZOR_EVENTS_MAX 2000
+#define KINOLET_EVENTS_MAX 2000
 
 void postEvent(FlutterEventSink _Nullable sink, id _Nullable event) {
     if (sink == nil) {
         NSLog(@"postEvent: sink is nil, skipping event dispatch");
         return;
     }
-    // Vzor: a flood of events (23.12: millions within minutes of a call that had lost its network)
-    // filled the main queue, the window hung and the app took 15 GB. Past VZOR_EVENTS_MAX waiting
+    // Kinolet: a flood of events (23.12: millions within minutes of a call that had lost its network)
+    // filled the main queue, the window hung and the app took 15 GB. Past KINOLET_EVENTS_MAX waiting
     // ones the rest are dropped, and the system log says which event it was.
     static atomic_int waiting = 0;
     static atomic_int dropped = 0;
-    if (atomic_fetch_add(&waiting, 1) >= VZOR_EVENTS_MAX) {
+    if (atomic_fetch_add(&waiting, 1) >= KINOLET_EVENTS_MAX) {
         atomic_fetch_sub(&waiting, 1);
         int n = atomic_fetch_add(&dropped, 1);
         if (n % 100000 == 0) {
             id name = [event isKindOfClass:[NSDictionary class]] ? ((NSDictionary*)event)[@"event"] : nil;
-            NSLog(@"vzor: event flood, dropped %d, now \"%@\"", n + 1, name);
+            NSLog(@"kinolet: event flood, dropped %d, now \"%@\"", n + 1, name);
         }
         return;
     }
@@ -592,7 +592,7 @@ static void FlutterWebRTCApplyFieldTrials(void) {
         }
 #if TARGET_OS_OSX
         else {
-            _peerConnectionFactory.audioDeviceModule.observer = VzorMicObserver();
+            _peerConnectionFactory.audioDeviceModule.observer = KinoletMicObserver();
         }
 #endif
 
@@ -642,36 +642,36 @@ static void FlutterWebRTCApplyFieldTrials(void) {
 }
 
 - (void)handleMethodCall:(FlutterMethodCall*)call result:(FlutterResult)result {
-  // Vzor: RNNoise switch and speech level for the app.
-  if ([@"vzorNoiseFilter" isEqualToString:call.method]) {
+  // Kinolet: RNNoise switch and speech level for the app.
+  if ([@"kinoletNoiseFilter" isEqualToString:call.method]) {
     NSNumber* on = ((NSDictionary*)call.arguments)[@"enabled"];
-    vzor_denoise_set_enabled(on == nil || on.boolValue);
+    kinolet_denoise_set_enabled(on == nil || on.boolValue);
     NSNumber* bypass = ((NSDictionary*)call.arguments)[@"bypass"];
-    vzor_denoise_set_bypass(bypass != nil && bypass.boolValue);
+    kinolet_denoise_set_bypass(bypass != nil && bypass.boolValue);
     result(nil);
     return;
   }
-  if ([@"vzorFilm" isEqualToString:call.method]) {
-    // Vzor: the film's sound taken out of the microphone (see vzor_echo.h).
+  if ([@"kinoletFilm" isEqualToString:call.method]) {
+    // Kinolet: the film's sound taken out of the microphone (see kinolet_echo.h).
     NSDictionary* a = [call.arguments isKindOfClass:[NSDictionary class]] ? call.arguments : @{};
     NSString* op = a[@"op"];
     if ([@"open" isEqualToString:op]) {
       NSString* path = [a[@"path"] isKindOfClass:[NSString class]] ? a[@"path"] : nil;
       NSNumber* rate = a[@"rate"];
-      vzor_film_open(path ? path.fileSystemRepresentation : NULL, rate ? rate.intValue : 48000);
+      kinolet_film_open(path ? path.fileSystemRepresentation : NULL, rate ? rate.intValue : 48000);
     } else if ([@"map" isEqualToString:op]) {
-      vzor_film_map([a[@"start"] doubleValue]);
+      kinolet_film_map([a[@"start"] doubleValue]);
     } else if ([@"clock" isEqualToString:op]) {
       NSNumber* speed = a[@"speed"];
       NSNumber* gain = a[@"gain"];
-      vzor_film_clock([a[@"moment"] doubleValue], speed ? speed.doubleValue : 1, [a[@"playing"] boolValue] ? 1 : 0,
+      kinolet_film_clock([a[@"moment"] doubleValue], speed ? speed.doubleValue : 1, [a[@"playing"] boolValue] ? 1 : 0,
                       gain ? gain.floatValue : 1.0f);
     } else if ([@"taken" isEqualToString:op]) {
-      result(@(vzor_film_taken()));
+      result(@(kinolet_film_taken()));
       return;
     } else if ([@"stats" isEqualToString:op]) {
-      double v[VZOR_FILM_STATS];
-      int n = vzor_film_stats(v, VZOR_FILM_STATS);
+      double v[KINOLET_FILM_STATS];
+      int n = kinolet_film_stats(v, KINOLET_FILM_STATS);
       NSMutableArray* out = [NSMutableArray arrayWithCapacity:n];
       for (int i = 0; i < n; i++) [out addObject:@(v[i])];
       result(out);
@@ -680,8 +680,8 @@ static void FlutterWebRTCApplyFieldTrials(void) {
     result(nil);
     return;
   }
-  if ([@"vzorVoice" isEqualToString:call.method]) {
-    result(@(vzor_denoise_voice()));
+  if ([@"kinoletVoice" isEqualToString:call.method]) {
+    result(@(kinolet_denoise_voice()));
     return;
   }
   if ([@"initialize" isEqualToString:call.method]) {

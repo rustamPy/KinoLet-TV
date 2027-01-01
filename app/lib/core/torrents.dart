@@ -195,13 +195,13 @@ class Torrents extends ChangeNotifier {
         if (Tizen.on) return false;
         try {
           final exe = File(Platform.resolvedExecutable).parent.path;
-          if (Platform.isMacOS) return File('${File(exe).parent.path}/Frameworks/libvzortorrent.dylib').existsSync();
-          if (Platform.isIOS) return File('$exe/Frameworks/libvzortorrent.dylib').existsSync();
-          if (Platform.isLinux) return File('$exe/lib/libvzortorrent.so').existsSync();
-          if (Platform.isWindows) return File('$exe\\vzortorrent.dll').existsSync();
+          if (Platform.isMacOS) return File('${File(exe).parent.path}/Frameworks/libkinolettorrent.dylib').existsSync();
+          if (Platform.isIOS) return File('$exe/Frameworks/libkinolettorrent.dylib').existsSync();
+          if (Platform.isLinux) return File('$exe/lib/libkinolettorrent.so').existsSync();
+          if (Platform.isWindows) return File('$exe\\kinolettorrent.dll').existsSync();
           if (Platform.isAndroid) {
             // In the APK's own libraries (native/torrent/build-android.sh): only opening tells.
-            DynamicLibrary.open('libvzortorrent.so');
+            DynamicLibrary.open('libkinolettorrent.so');
             return true;
           }
           return false;

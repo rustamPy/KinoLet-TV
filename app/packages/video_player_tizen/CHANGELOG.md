@@ -1,4 +1,4 @@
-## 2.7.0, Vzor's copy
+## 2.7.0, Kinolet's copy
 
 * The film is shown on the TV's own video plane, through a hole in the app. Through Flutter, as
   before, where the TV does not allow it (and from Tizen 11, where the window is of another kind).

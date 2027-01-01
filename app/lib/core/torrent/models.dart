@@ -1,5 +1,5 @@
-// From libtorrent_flutter 2.0.0 (github.com/ayman708-UX/libtorrent_flutter, GPL-3.0, as Vzor),
-// changed for Vzor: its own native library (app/native/torrent, built from libtorrent's source),
+// From libtorrent_flutter 2.0.0 (github.com/ayman708-UX/libtorrent_flutter, GPL-3.0, as Kinolet),
+// changed for Kinolet: its own native library (app/native/torrent, built from libtorrent's source),
 // trackers kept in the app, the CA list on every platform.
 // Models for libtorrent_flutter
 

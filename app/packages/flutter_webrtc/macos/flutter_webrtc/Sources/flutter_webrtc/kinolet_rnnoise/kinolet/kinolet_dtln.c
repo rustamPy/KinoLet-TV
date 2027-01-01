@@ -1,16 +1,16 @@
-// Vzor: DTLN-aec (a small neural echo canceller, 1.8 M weights, github.com/breizhn/DTLN-aec, MIT)
+// Kinolet: DTLN-aec (a small neural echo canceller, 1.8 M weights, github.com/breizhn/DTLN-aec, MIT)
 // after the linear one. The phone's speaker distorts: above 2 kHz the linear canceller takes only
 // 3-19 dB of the film out, and its rest was louder than a voice beside the phone. The network hears
 // the film's own sound as well and tells the voice from what is left (23.12, the user's voice over a
 // film: 15-17 dB clear of all else against 10). Works at 16 kHz, a step every 8 ms.
-#include "vzor_dtln.h"
+#include "kinolet_dtln.h"
 
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "../dtln/dtln_model.inc"
-/* SpeexDSP's real FFT (smallft, built in vzor_echo.c). */
+/* SpeexDSP's real FFT (smallft, built in kinolet_echo.c). */
 struct drft_lookup {
   int n;
   float* trigcache;
@@ -87,7 +87,7 @@ static int half_load(half* p, int bins, int outs) {
   return ok;
 }
 
-void vzor_dtln_load(void) {
+void kinolet_dtln_load(void) {
   if (loading) return;
   loading = 1;
   unsigned char* b = malloc(DT_BYTES + 4);
@@ -124,7 +124,7 @@ void vzor_dtln_load(void) {
   loaded = ok;
 }
 
-int vzor_dtln_ready(int rate) { return loaded && (rate == 16000 || rate == 32000 || rate == 48000); }
+int kinolet_dtln_ready(int rate) { return loaded && (rate == 16000 || rate == 32000 || rate == 48000); }
 
 /* y += m x, eight inputs at a time. */
 static void mul(const mat* m, const float* x, float* y) {
@@ -175,8 +175,8 @@ static float h[TAPS_MAX], mic16[N], film16[N], echo16[N], ola[N], fifo[FIFO], dr
 static float down_m[TAPS_MAX + MAX_FRAME], down_f[TAPS_MAX + MAX_FRAME], down_e[TAPS_MAX + MAX_FRAME], up[TAPS_MAX + MAX_FRAME];
 static float share = 0, level = 0;
 
-float vzor_dtln_level(void) { return level; }
-int vzor_dtln_delay(int rate) { return rate == 16000 ? N : (rate == 32000 ? 64 : 96) + N * (rate / 16000); }
+float kinolet_dtln_level(void) { return level; }
+int kinolet_dtln_delay(int rate) { return rate == 16000 ? N : (rate == 32000 ? 64 : 96) + N * (rate / 16000); }
 
 /* The phone turns its speaker's bands up and down by itself as the sound goes (it presses the loud
  * ones), and the app turns the film down when someone talks: a gain that moves faster than the linear
@@ -319,10 +319,10 @@ static void reset(int rate) {
   share = level = 0;
 }
 
-void vzor_dtln_process(const float* mic, const float* echo, const float* film, float* out, int frames, int rate, float want) {
-  if (!vzor_dtln_ready(rate) || frames > MAX_FRAME) return;
+void kinolet_dtln_process(const float* mic, const float* echo, const float* film, float* out, int frames, int rate, float want) {
+  if (!kinolet_dtln_ready(rate) || frames > MAX_FRAME) return;
   if (rate != rate_) reset(rate);
-  int late = vzor_dtln_delay(rate), t = taps - 1;
+  int late = kinolet_dtln_delay(rate), t = taps - 1;
   memmove(down_m, down_m + frames, sizeof(float) * t);
   memmove(down_f, down_f + frames, sizeof(float) * t);
   memmove(down_e, down_e + frames, sizeof(float) * t);

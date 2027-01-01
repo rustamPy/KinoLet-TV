@@ -8,21 +8,21 @@ import 'package:path_provider/path_provider.dart';
 import 'diag.dart';
 import 'models.dart';
 
-/// Linux: the site's pages through vzor-web, a small WebKitGTK browser next to the app
-/// (linux/web/vzor_web.cc). It lets the site's Cloudflare check through like any browser, and
+/// Linux: the site's pages through kinolet-web, a small WebKitGTK browser next to the app
+/// (linux/web/kinolet_web.cc). It lets the site's Cloudflare check through like any browser, and
 /// when the check wants a click it shows its window. Without it (no WebKitGTK on the system)
 /// pages are requested directly, which the check stops.
 class LinuxWeb {
   LinuxWeb._();
   static final shared = LinuxWeb._();
 
-  static const _tabs = 3; // as many as vzor-web keeps
+  static const _tabs = 3; // as many as kinolet-web keeps
 
   Process? _p;
   Future<bool>? _starting;
   String? userAgent;
 
-  /// Why vzor-web isn't running (shown to the user when the site wants the check).
+  /// Why kinolet-web isn't running (shown to the user when the site wants the check).
   String? failure;
 
   int _next = 0;
@@ -31,16 +31,16 @@ class LinuxWeb {
   int _free = _tabs;
   final _queue = Queue<Completer<void>>();
 
-  /// Starts vzor-web once (again after it died); false when it can't run here.
+  /// Starts kinolet-web once (again after it died); false when it can't run here.
   Future<bool> ready() {
     if (_p != null) return Future.value(true);
     return _starting ??= _start().whenComplete(() => _starting = null);
   }
 
   Future<bool> _start() async {
-    final exe = '${File(Platform.resolvedExecutable).parent.path}/vzor-web';
+    final exe = '${File(Platform.resolvedExecutable).parent.path}/kinolet-web';
     if (!File(exe).existsSync()) {
-      failure = 'нет vzor-web';
+      failure = 'нет kinolet-web';
       return false;
     }
     final dir = '${(await getApplicationSupportDirectory()).path}/web';

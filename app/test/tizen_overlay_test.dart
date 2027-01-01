@@ -13,7 +13,7 @@ void main() {
 
   Future<int> open(WidgetTester t) async {
     final m = t.binding.defaultBinaryMessenger;
-    m.setMockMethodCallHandler(const MethodChannel('vzor/video_overlay'), (c) async {
+    m.setMockMethodCallHandler(const MethodChannel('kinolet/video_overlay'), (c) async {
       calls.add('${c.method} ${(c.arguments as List).join(' ')}');
       return c.method == 'is' ? overlay : null;
     });

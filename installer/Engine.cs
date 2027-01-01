@@ -18,7 +18,7 @@ public sealed record Tv(string Ip, string Name, string Model, DevModeProblem Pro
 
 /// <summary>Kinolet on a TV and on GitHub. <paramref name="Known"/> is false when the TV did not list its apps.</summary>
 /// <param name="OnTv">The version installed; null: not installed.</param>
-/// <param name="Earlier">A Vzor under the ID used before com.rustampy.vzor-tizen: to the TV another app, so it is not updated.</param>
+/// <param name="Earlier">This app under the ID it had up to 1.0.7: to the TV another app, so it is not updated.</param>
 /// <param name="Newest">The version on GitHub; null: could not be looked up.</param>
 public sealed record Found(bool Known, string? OnTv, string? Earlier, string? Newest)
 {
@@ -48,9 +48,9 @@ public interface IAsk
 
 public sealed class Engine : IAsyncDisposable
 {
-    private const string Releases = "https://api.github.com/repos/rustamPy/Vzor-Samsung-TV/releases?per_page=30";
+    private const string Releases = "https://api.github.com/repos/rustamPy/KinoLet-TV/releases?per_page=30";
 
-    public const string AppId = "com.rustampy.vzor-tizen", EarlierId = "com.nanomolydev.vzor";
+    public const string AppId = "com.rustampy.kinolet";
 
     private readonly HttpClient _http = new(new HttpClientHandler { AllowAutoRedirect = true }) { Timeout = TimeSpan.FromMinutes(10) };
     private readonly InProcessSdbEngine _sdb = new();
@@ -133,7 +133,7 @@ public sealed class Engine : IAsyncDisposable
         try { await Task.WhenAll(listed, newest).WaitAsync(limit, ct); } catch (TimeoutException) { }
         var apps = listed.IsCompletedSuccessfully ? listed.Result : null;
         string? VersionOf(string id) => apps?.FirstOrDefault(a => a.TizenId.Equals(id, StringComparison.OrdinalIgnoreCase))?.Version;
-        return new Found(apps is not null, VersionOf(AppId), VersionOf(EarlierId), newest.IsCompletedSuccessfully ? newest.Result : null);
+        return new Found(apps is not null, VersionOf(AppId), apps?.FirstOrDefault(a => a.TizenId.StartsWith("com.rustampy.") && a.TizenId.EndsWith("-tizen"))?.Version, newest.IsCompletedSuccessfully ? newest.Result : null);
     }
 
     /// <summary>The newest release that carries a .tpk: its address, version and checksum.</summary>

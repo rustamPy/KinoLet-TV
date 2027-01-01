@@ -275,7 +275,7 @@ enum NoiseMode {
   off('Выкл.', 'Микрофон как есть: без обработки шума и без голосовой активации (фильм из колонок тоже слышно)'),
   normal('Обычное', 'Убирает ровный шум: вентилятор, улицу, гул'),
   /// Two small neural networks on top of the normal one: GTCRN for the voice band, RNNoise above it
-  /// (vzor_gtcrn.c): keyboard, street, fan, dishes, with the voice kept clean.
+  /// (kinolet_gtcrn.c): keyboard, street, fan, dishes, with the voice kept clean.
   strong('Нейросеть', 'Убирает клавиатуру, улицу, вентилятор, посуду и не портит голос: как Krisp в Discord');
 
   const NoiseMode(this.title, this.hint);

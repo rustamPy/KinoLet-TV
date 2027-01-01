@@ -1505,7 +1505,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _onVoice() {
     final v = Voice.shared;
-    // This one's own voice ducks the film too: without it the voice gate (vzor_denoise.c) let a voice
+    // This one's own voice ducks the film too: without it the voice gate (kinolet_denoise.c) let a voice
     // over the film through only now and then (20.12, c29bac2).
     final can = Settings.shared.duck && v.on;
     if (can && v.anyoneTalking) {

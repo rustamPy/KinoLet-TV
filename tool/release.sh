@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
-REPO=rustamPy/Vzor-Samsung-TV
+REPO=rustamPy/KinoLet-TV
 DEV="${TIZEN_DEV:-$HOME/tizen-dev}"
 LOGS="$ROOT/installer/out/logs"
 FLUTTER="$DEV/flutter-tizen/flutter/bin/flutter"
@@ -79,7 +79,7 @@ prepare() {
   echo "built"
   check
   # Only so that the file has a signature: the installer signs it again for the TV it goes to.
-  "$DOTNET" run --project tool/sign -v quiet -- "app/build/tizen/tpk/com.rustampy.vzor-tizen-$v.tpk" "$tpk" "$DEV/vzor-release-cert" \
+  "$DOTNET" run --project tool/sign -v quiet -- "app/build/tizen/tpk/com.rustampy.kinolet-$v.tpk" "$tpk" "$DEV/kinolet-release-cert" \
     > "$LOGS/sign.log" 2>&1 || die "the signature: $LOGS/sign.log"
   chmod 644 "$tpk"
   unzip -p "$tpk" tizen-manifest.xml | grep -q "version=\"$v\"" || die "another version in the .tpk"

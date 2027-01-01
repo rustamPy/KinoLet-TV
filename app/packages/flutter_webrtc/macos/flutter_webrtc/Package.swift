@@ -29,10 +29,10 @@ let package = Package(
             ],
             cSettings: [
                 .headerSearchPath("include/flutter_webrtc"),
-                // Vzor: RNNoise (vzor_rnnoise/src, model compiled in) and its glue.
-                .headerSearchPath("vzor_rnnoise/include"),
-                .headerSearchPath("vzor_rnnoise/src"),
-                .headerSearchPath("vzor_rnnoise/vzor")
+                // Kinolet: RNNoise (kinolet_rnnoise/src, model compiled in) and its glue.
+                .headerSearchPath("kinolet_rnnoise/include"),
+                .headerSearchPath("kinolet_rnnoise/src"),
+                .headerSearchPath("kinolet_rnnoise/kinolet")
             ],
             linkerSettings: [
                 // Ends up weak-linked (LC_LOAD_WEAK_DYLIB) like the podspec's weak_frameworks:

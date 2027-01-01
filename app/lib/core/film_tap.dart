@@ -12,7 +12,7 @@ import 'tizen.dart';
 /// The film taken out of the microphone in a call: friends heard the film from this device's
 /// speakers along with the voice (19.12). A hidden player decodes the same film's sound into a file
 /// (no picture, nothing played; the lowest quality), a few seconds ahead of the visible one; the
-/// echo canceller next to RNNoise (vzor_echo.c) takes that sound as its reference, as a call does
+/// echo canceller next to RNNoise (kinolet_echo.c) takes that sound as its reference, as a call does
 /// with a friend's voice from the speaker, and subtracts what of it the microphone hears.
 ///
 /// The player tells [follow] where the film is several times a second while the call is on.
@@ -102,7 +102,7 @@ class FilmTap {
     }));
     _report ??= Timer.periodic(const Duration(seconds: 15), (_) async {
       try {
-        final taken = await WebRTC.invokeMethod<double, dynamic>('vzorFilm', {'op': 'taken'});
+        final taken = await WebRTC.invokeMethod<double, dynamic>('kinoletFilm', {'op': 'taken'});
         final t = _tap;
         Diag.log('film-tap', 'taken', {
           'db': taken == null ? null : (taken * 10).round() / 10,
@@ -121,10 +121,10 @@ class FilmTap {
     return (x * m).round() / m;
   }
 
-  /// The native side's numbers (vzor_film_stats); empty on a build without them.
+  /// The native side's numbers (kinolet_film_stats); empty on a build without them.
   static Future<Map<String, Object?>> _stats() async {
     try {
-      final v = await WebRTC.invokeMethod<List<dynamic>, dynamic>('vzorFilm', {'op': 'stats'});
+      final v = await WebRTC.invokeMethod<List<dynamic>, dynamic>('kinoletFilm', {'op': 'stats'});
       if (v == null || v.length < 14) return const {};
       return {
         'native': {
@@ -174,7 +174,7 @@ class FilmTap {
   static Future<void> _native(Map<String, Object?> args) async {
     if (_missing) return;
     try {
-      await WebRTC.invokeMethod<void, dynamic>('vzorFilm', args);
+      await WebRTC.invokeMethod<void, dynamic>('kinoletFilm', args);
     } catch (e) {
       // A build without it (an old native part): nothing to do, said once.
       _missing = true;

@@ -89,7 +89,7 @@ VideoPlayerTizenPlugin::VideoPlayerTizenPlugin(
     : registrar_ref_(ref), plugin_registrar_(registrar) {
   texture_registrar_ = registrar->texture_registrar();
   overlay_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-      registrar->messenger(), "vzor/video_overlay",
+      registrar->messenger(), "kinolet/video_overlay",
       &flutter::StandardMethodCodec::GetInstance());
   overlay_->SetMethodCallHandler([this](const auto &call, auto result) {
     OnOverlayCall(call, std::move(result));

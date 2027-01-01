@@ -36,7 +36,7 @@ class AutoTest {
   static String? _phone() {
     if (!Platform.isAndroid || kBuild.isEmpty) return null;
     try {
-      final f = File('/storage/emulated/0/Android/data/com.rustampy.vzor-tizen/files/autotest.json');
+      final f = File('/storage/emulated/0/Android/data/com.rustampy.kinolet/files/autotest.json');
       if (!f.existsSync()) return null;
       final s = f.readAsStringSync();
       f.deleteSync();

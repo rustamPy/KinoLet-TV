@@ -1,5 +1,5 @@
--- Vzor: a public link to someone's "Моё" (lists and recently watched), shown by the site page
--- https://nanomolydev.github.io/Vzor/u/?c=CODE. Safe to run again.
+-- Kinolet: a public link to someone's "Моё" (lists and recently watched), shown by the site page
+-- (sharePage in app/lib/core/account.dart). Safe to run again.
 -- The link is live: the page reads the same cloud row the app syncs. Deleting the row (in the app:
 -- "Закрыть доступ") makes the link stop working.
 

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -11,7 +10,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'diag.dart';
 import 'net.dart';
-import 'voice.dart';
 import 'tizen.dart';
 
 class Update {
@@ -20,13 +18,10 @@ class Update {
   final String notes;
 }
 
-/// Checks the LiveContainer source (the CI keeps it current) and offers the new build for this platform.
+/// Looks for a newer release of this app on GitHub.
 class Updater extends ChangeNotifier {
   Updater._();
   static final shared = Updater._();
-
-  static const source = 'https://raw.githubusercontent.com/nanomolydev/vzor/main/apps-flutter.json';
-  static const release = 'https://github.com/nanomolydev/vzor/releases/download/flutter-latest';
 
   String current = '';
   Update? available;
@@ -85,7 +80,7 @@ class Updater extends ChangeNotifier {
 
   /// This app's own releases; Kinolet Installer puts them on the TV.
   static bool get ours => Tizen.on || Platform.isMacOS;
-  static const releases = 'https://api.github.com/repos/rustamPy/Vzor-Samsung-TV/releases/latest';
+  static const releases = 'https://api.github.com/repos/rustamPy/KinoLet-TV/releases/latest';
 
   /// The last check got no answer: that is not "you have the newest".
   bool failed = false;
@@ -124,76 +119,8 @@ class Updater extends ChangeNotifier {
   }
 
   Future<void> check({bool force = false}) async {
-    if (ours) {
-      // Not the builds listed below: those are the original Vzor's.
-      return _checkOurs(force);
-    }
-    if (!force && DateTime.now().difference(_lastCheck).inMinutes < 10) return;
-    _lastCheck = DateTime.now();
-    try {
-      if (current.isEmpty) current = (await PackageInfo.fromPlatform()).version;
-      unawaited(_checkPatch().then((_) => notifyListeners()));
-      final String latest, notes;
-      if (Platform.isIOS) {
-        // LiveContainer installs from the source, which CI updates as soon as the IPA is up.
-        final v = ((jsonDecode(await _fetchSource()) as Map)['apps'] as List).first['versions'][0] as Map;
-        latest = '${v['version']}';
-        notes = '${v['localizedDescription'] ?? ''}';
-      } else {
-        // Written after all other files are uploaded, so the APK or installer is already the new one.
-        final j = jsonDecode(await _fetchLatest()) as Map;
-        // A release for some systems only names their version under "platforms"; "version" stays
-        // the one every system has.
-        final mine = j['platforms'] is Map ? (j['platforms'] as Map)[Platform.operatingSystem] : null;
-        latest = '${mine ?? j['version']}';
-        notes = '${j['notes'] ?? ''}';
-      }
-      if (_newer(latest, current)) {
-        available = Update(latest, notes);
-        Diag.log('app', 'update-available', {'current': current, 'latest': latest});
-        notifyListeners();
-      }
-    } catch (e) {
-      Diag.log('app', 'update-check-failed', {'error': '$e'});
-    }
-  }
-
-  /// The GitHub API serves the file fresh; raw.githubusercontent.com caches it for up to 5 minutes.
-  static const api = 'https://api.github.com/repos/nanomolydev/vzor/contents/apps-flutter.json?ref=main';
-
-  Future<String> _fetchLatest() async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    try {
-      final req = await client.getUrl(Uri.parse('$release/latest.json?t=${DateTime.now().millisecondsSinceEpoch}'));
-      req.headers.set('Cache-Control', 'no-cache');
-      final resp = await req.close().timeout(const Duration(seconds: 12));
-      final text = await resp.transform(utf8.decoder).join();
-      if (resp.statusCode == 200 && text.contains('"version"')) return text;
-      throw Exception('latest.json: ${resp.statusCode}');
-    } finally {
-      client.close();
-    }
-  }
-
-  Future<String> _fetchSource() async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
-    try {
-      for (final (url, headers) in [
-        (api, {'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'Kinolet'}),
-        ('$source?t=${DateTime.now().millisecondsSinceEpoch}', {'Cache-Control': 'no-cache'}),
-      ]) {
-        try {
-          final req = await client.getUrl(Uri.parse(url));
-          headers.forEach(req.headers.set);
-          final resp = await req.close().timeout(const Duration(seconds: 12));
-          final text = await resp.transform(utf8.decoder).join();
-          if (resp.statusCode == 200 && text.contains('"versions"')) return text;
-        } catch (_) {}
-      }
-      throw Exception('source unavailable');
-    } finally {
-      client.close();
-    }
+    if (!ours) unawaited(_checkPatch());
+    await _checkOurs(force);
   }
 
   static bool _newer(String a, String b) {
@@ -206,71 +133,9 @@ class Updater extends ChangeNotifier {
     return false;
   }
 
-  String get _file => Platform.isIOS
-      ? 'Vzor-ios-unsigned.ipa'
-      : Platform.isAndroid
-          // The APK for this processor (one per processor since 2.9.19; before, both names were
-          // the same file for all of them).
-          ? !Voice.available
-              ? 'Vzor-android-tv.apk'
-              : (Abi.current() == Abi.androidArm ? 'Vzor-android-armv7.apk' : 'Vzor-android-arm64.apk')
-          : Platform.isMacOS
-              ? 'Vzor-macos.dmg'
-              : Platform.isWindows
-                  // Installed by Vzor-windows-setup.exe (since 2.9.20): the installer again; a copy
-                  // unpacked from the zip by hand: the zip.
-                  ? (_bySetup ? 'Vzor-windows-setup.exe' : 'Vzor-windows.zip')
-                  // Started from the AppImage (it sets APPIMAGE): the new AppImage.
-                  : Platform.environment.containsKey('APPIMAGE')
-                      ? 'Vzor-linux-x86_64.AppImage'
-                      // Installed from the .deb (/opt/vzor/, apt upgrade updates it too).
-                      : Platform.resolvedExecutable.startsWith('/opt/vzor/')
-                          ? 'Vzor-linux-amd64.deb'
-                          : 'Vzor-linux-x64.tar.gz';
-
-  /// The installer's uninstaller next to vzor.exe (.github/windows-setup.iss).
-  static bool get _bySetup =>
-      Platform.isWindows && File('${File(Platform.resolvedExecutable).parent.path}\\unins000.exe').existsSync();
-
-  /// The Windows installer is being downloaded (the banner shows it instead of the button).
-  bool installing = false;
-
-  /// iOS: hands the IPA to LiveContainer; Windows installed by the installer: downloads it and
-  /// runs it silently (it closes Kinolet, updates it and opens it again); elsewhere the browser
-  /// downloads the new build.
-  Future<void> install() async {
-    if (installing) return;
-    final url = '$release/$_file';
-    Diag.log('app', 'update-install', {'file': _file});
-    if (Platform.isIOS) {
-      final lc = Uri.parse('livecontainer://install?url=${Uri.encodeComponent(url)}');
-      if (await launchUrl(lc, mode: LaunchMode.externalApplication)) return;
-    }
-    if (_bySetup) {
-      installing = true;
-      notifyListeners();
-      try {
-        final setup = File('${Directory.systemTemp.path}\\Vzor-windows-setup.exe');
-        final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
-        try {
-          final resp = await (await client.getUrl(Uri.parse(url))).close();
-          if (resp.statusCode != 200) throw Exception('HTTP ${resp.statusCode}');
-          await resp.pipe(setup.openWrite());
-        } finally {
-          client.close();
-        }
-        Diag.log('app', 'update-setup-run', {'bytes': setup.lengthSync()});
-        await Process.start(setup.path, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/LAUNCH=1'],
-            mode: ProcessStartMode.detached);
-        exit(0);
-      } catch (e) {
-        Diag.log('app', 'update-setup-failed', {'error': '$e'});
-        installing = false;
-        notifyListeners();
-      }
-    }
-    await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  }
+  /// The page with the release: the installer there puts it on the TV.
+  Future<void> install() => launchUrl(Uri.parse('https://github.com/rustamPy/KinoLet-TV/releases/latest'),
+      mode: LaunchMode.externalApplication);
 
   void dismiss() {
     dismissed = available?.version ?? (patchReady ? 'patch' : null);

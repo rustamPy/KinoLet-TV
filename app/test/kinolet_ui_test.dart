@@ -81,7 +81,7 @@ Map<String, dynamic> _item(int i) => {
 
 void _seed() {
   final now = nowRef();
-  void save(String name, Object v) => File('${_dir.path}/Vzor/$name.json')
+  void save(String name, Object v) => File('${_dir.path}/Kinolet/$name.json')
     ..createSync(recursive: true)
     ..writeAsStringSync(jsonEncode(v));
   save('home_flutter', {
@@ -316,7 +316,7 @@ void main() {
       p.look = was;
       Settings.shared.site = SiteProvider.kinogo;
     });
-    File('${_dir.path}/Vzor/${SiteProvider.rezka.cacheKey('home_flutter')}.json').writeAsStringSync(jsonEncode({
+    File('${_dir.path}/Kinolet/${SiteProvider.rezka.cacheKey('home_flutter')}.json').writeAsStringSync(jsonEncode({
       'latest': [for (var i = 0; i < 12; i++) {..._item(i), 'url': url(i)}],
     }));
     await t.open();

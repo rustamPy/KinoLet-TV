@@ -40,7 +40,7 @@ class FeedbackSender {
       // Newest events matter most: keep the tail.
       diag = all.length > _maxDiag ? all.substring(all.length - _maxDiag) : all;
     }
-    // Reports always go to the Vzor project, even when sync uses the user's own server.
+    // Reports always go to the shared project, even when sync uses the user's own server.
     final session = Supabase.isCustom ? null : Account.shared.session;
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 15);
     try {

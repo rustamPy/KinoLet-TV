@@ -8,13 +8,8 @@ import 'diag.dart';
 import 'party.dart';
 import 'tizen.dart';
 
-/// Invite links: https://nanomolydev.github.io/Vzor/join/?c=CODE (a page that opens the app) and
-/// vzor://join/CODE (the app itself). Opening one joins the room.
+/// Invite links: kinolet://join/CODE. Opening one joins the room.
 class Links {
-  static const site = 'https://nanomolydev.github.io/Vzor/join/';
-
-  static String invite(String code) => '$site?c=$code';
-
   /// Called with a room code from a link; set by the UI once it can open the room.
   static void Function(String code)? onJoin;
   static String? _pending;
@@ -51,7 +46,7 @@ class Links {
     final u = Uri.tryParse(link.trim());
     if (u == null) return null;
     String? raw;
-    if (u.scheme == 'vzor' && u.host == 'join') {
+    if (u.scheme == 'kinolet' && u.host == 'join') {
       raw = u.pathSegments.firstOrNull;
     } else if (u.scheme == 'https' && u.path.contains('/join')) {
       raw = u.queryParameters['c'];
@@ -73,14 +68,14 @@ class Links {
     }
   }
 
-  /// Windows and Linux: tell the system that vzor:// links open this app.
+  /// Windows and Linux: tell the system that kinolet:// links open this app.
   static Future<void> _register() async {
     try {
       final exe = Platform.resolvedExecutable;
       if (Platform.isWindows) {
-        const key = r'HKCU\Software\Classes\vzor';
+        const key = r'HKCU\Software\Classes\kinolet';
         Future<void> reg(List<String> a) => Process.run('reg', ['add', ...a, '/f']);
-        await reg([key, '/ve', '/d', 'URL:Vzor']);
+        await reg([key, '/ve', '/d', 'URL:Kinolet']);
         await reg([key, '/v', 'URL Protocol', '/d', '']);
         await reg(['$key\\shell\\open\\command', '/ve', '/d', '"$exe" "%1"']);
       } else {
@@ -88,14 +83,14 @@ class Links {
         if (home == null) return;
         final dir = Directory('$home/.local/share/applications');
         await dir.create(recursive: true);
-        await File('${dir.path}/vzor-link.desktop').writeAsString('''[Desktop Entry]
+        await File('${dir.path}/kinolet-link.desktop').writeAsString('''[Desktop Entry]
 Type=Application
 Name=Kinolet
 Exec="$exe" %u
 NoDisplay=true
-MimeType=x-scheme-handler/vzor;
+MimeType=x-scheme-handler/kinolet;
 ''');
-        await Process.run('xdg-mime', ['default', 'vzor-link.desktop', 'x-scheme-handler/vzor']);
+        await Process.run('xdg-mime', ['default', 'kinolet-link.desktop', 'x-scheme-handler/kinolet']);
       }
     } catch (e) {
       Diag.log('links', 'register-failed', {'error': '$e'});

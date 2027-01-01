@@ -43,7 +43,7 @@ class SiteClient {
   static String get base => provider.base;
 
   /// In-app web views (flutter_inappwebview) exist on all targets except Linux; there the site's
-  /// pages go through vzor-web ([LinuxWeb]). Samsung TVs have them too, but only on the screen
+  /// pages go through kinolet-web ([LinuxWeb]). Samsung TVs have them too, but only on the screen
   /// ([TizenTabs]).
   static bool get hasWebView => !kIsWeb && (Tizen.on || !Platform.isLinux);
 
@@ -55,7 +55,7 @@ class SiteClient {
 
   final verification = ValueNotifier<Verification?>(null);
 
-  /// Linux: vzor-web's window with the "not a robot" check is open.
+  /// Linux: kinolet-web's window with the "not a robot" check is open.
   final linuxCheck = ValueNotifier<bool>(false);
   Future<bool>? _linuxCheck;
   String userAgent = Platform.isAndroid || Platform.isIOS
@@ -247,7 +247,7 @@ class SiteClient {
   /// [quiet]: a "not a robot" check fails it (the check's window waits for kinogo's own page).
   Future<String> fetch(String url, {bool quiet = true}) => _viaWebView(url, quiet: quiet);
 
-  /// Linux: through vzor-web; when it can't run here, straight requests (the check stops those).
+  /// Linux: through kinolet-web; when it can't run here, straight requests (the check stops those).
   Future<String> _viaLinux(String url, {bool quiet = false}) async {
     final w = LinuxWeb.shared;
     if (!await w.ready()) {

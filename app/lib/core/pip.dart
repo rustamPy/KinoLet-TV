@@ -8,7 +8,7 @@ import 'diag.dart';
 /// Picture in picture. Android: leaving the app while a video plays shrinks the app to a small
 /// window over other apps (the home button, or a swipe home), the room going on in it.
 /// iPhone, the same by itself (as in YouTube): its window shows only Apple's player, so while the
-/// app's player plays, Apple's keeps pace with it quietly (see VzorPip in AppDelegate.swift), and
+/// app's player plays, Apple's keeps pace with it quietly (see KinoletPip in AppDelegate.swift), and
 /// iOS takes that one along when the app is left; back in the app the app's player goes on.
 class Pip {
   static const _ch = MethodChannel('kinolet/pip');

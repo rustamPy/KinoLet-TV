@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key><string>Kinolet Installer</string>
-  <key>CFBundleIdentifier</key><string>com.rustampy.vzor-tizen.installer</string>
+  <key>CFBundleIdentifier</key><string>com.rustampy.kinolet.installer</string>
   <key>CFBundleExecutable</key><string>KinoletInstaller</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>

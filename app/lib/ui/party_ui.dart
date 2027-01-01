@@ -142,7 +142,7 @@ class _PartyLoaderState extends State<PartyLoader> {
 }
 
 String partyInvite(String code, String title) =>
-    'Смотрим вместе «$title» в Kinolet: ${Links.invite(code)}\nИли открой Kinolet → Профиль → Смотреть вместе и введи код $code';
+    'Смотрим вместе «$title» в Kinolet: открой Kinolet → Профиль → Смотреть вместе и введи код $code';
 
 /// Room info over the player: the code to share, who is here, leave.
 void showPartySheet(BuildContext context, {required PartyState Function() snapshot}) {

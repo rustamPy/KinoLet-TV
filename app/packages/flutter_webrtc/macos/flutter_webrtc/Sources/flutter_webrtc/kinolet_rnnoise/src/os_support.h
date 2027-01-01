@@ -1,4 +1,4 @@
-/* Vzor: the few helpers RNNoise takes from Opus's os_support.h, which its release tarball and
+/* Kinolet: the few helpers RNNoise takes from Opus's os_support.h, which its release tarball and
    repository don't ship (vec.h and vec_neon.h include it). Same definitions as in Opus. */
 #ifndef OS_SUPPORT_H
 #define OS_SUPPORT_H

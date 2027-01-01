@@ -1,4 +1,4 @@
-// Vzor: the film taken out of the microphone (see vzor_echo.h).
+// Kinolet: the film taken out of the microphone (see kinolet_echo.h).
 //
 // SpeexDSP's echo canceller in one file: float maths and its small FFT, so nothing clashes with
 // RNNoise's kiss_fft in the same library.
@@ -11,8 +11,8 @@
 #include "../speex/filterbank.inc"
 #include "../speex/preprocess.inc"
 
-#include "vzor_echo.h"
-#include "vzor_dtln.h"
+#include "kinolet_echo.h"
+#include "kinolet_dtln.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -57,10 +57,10 @@ static long long file_size(FILE* f) { return fseeko(f, 0, SEEK_END) == 0 ? (long
 static FILE* open_read(const char* path) { return fopen(path, "rb"); }
 #endif
 
-#ifdef VZOR_ECHO_TEST
+#ifdef KINOLET_ECHO_TEST
 /* Tests run faster than real time: their clock instead of the system's. */
-double vzor_echo_test_now = 0;
-#define now_s() vzor_echo_test_now
+double kinolet_echo_test_now = 0;
+#define now_s() kinolet_echo_test_now
 #endif
 
 /* The reference is taken this much later in the film than what plays now: the microphone hears a
@@ -130,7 +130,7 @@ static void ensure_lock(void) {
 /* What was learnt of the film's way from this device's speaker to its microphone, kept in a file beside
  * the film's sound: every start of the app learnt it anew, the film heard for 15 s and more, though it
  * is 80-94% the same from call to call (23.12). Read once, at the first film; written every 15 s or so
- * while the film is removed well (vzor_film_stats). */
+ * while the film is removed well (kinolet_film_stats). */
 #define ROOM_MAGIC 0x335a5652
 #define BANDS 3
 #define ROOM_MAX (1 << 17)
@@ -151,7 +151,7 @@ static void room_load(const char* film) {
   if (!cut || cut - film > 990) return;
   room_tried = 1;
   memcpy(room_path, film, cut - film + 1);
-  strcpy(room_path + (cut - film) + 1, "vzor-room-2.bin");
+  strcpy(room_path + (cut - film) + 1, "kinolet-room-2.bin");
   FILE* f = fopen(room_path, "rb");
   if (!f) return;
   room_head h;
@@ -193,11 +193,11 @@ static void room_save(void) {
 static struct drft_lookup sy_fft; /* for the search of the film's shift, see sy_frame */
 static volatile int sy_fft_on = 0;
 
-void vzor_film_open(const char* path, int rate) {
+void kinolet_film_open(const char* path, int rate) {
   ensure_lock();
   if (path) room_load(path);
   /* Its tables take longer than a frame of the microphone may. */
-  if (path) vzor_dtln_load();
+  if (path) kinolet_dtln_load();
   if (path && !sy_fft_on) {
     spx_drft_init(&sy_fft, SY_FFT);
     sy_fft_on = 1;
@@ -212,14 +212,14 @@ void vzor_film_open(const char* path, int rate) {
   unlock(&mu);
 }
 
-void vzor_film_map(double start) {
+void kinolet_film_map(double start) {
   ensure_lock();
   lock(&mu);
   map_start = start;
   unlock(&mu);
 }
 
-void vzor_film_clock(double moment, double speed, int playing, float gain) {
+void kinolet_film_clock(double moment, double speed, int playing, float gain) {
   ensure_lock();
   lock(&mu);
   clock_moment = moment;
@@ -236,17 +236,17 @@ void vzor_film_clock(double moment, double speed, int playing, float gain) {
   unlock(&mu);
 }
 
-float vzor_film_taken(void) { return taken; }
+float kinolet_film_taken(void) { return taken; }
 
 /* The film plays, but its sound to compare with is not here (yet): nothing tells it from a voice. At most
  * BLIND_MAX frames in a row, and only where the microphone is known to hear the film. */
 #define BLIND_MAX 1200
 static volatile int blind = 0;
 static int blind_n = 0;
-int vzor_film_blind(void) { return blind; }
-int vzor_film_risen(void) { return now_s() - risen_at < 0.8; }
+int kinolet_film_blind(void) { return blind; }
+int kinolet_film_risen(void) { return now_s() - risen_at < 0.8; }
 
-int vzor_film_paused(void) { return file != NULL && !(clock_playing && now_s() - clock_at < STALE); }
+int kinolet_film_paused(void) { return file != NULL && !(clock_playing && now_s() - clock_at < STALE); }
 
 /* The film's own loudness in the microphone, to tell a voice from the film the canceller has not
  * taken out yet: after a pause, a stall or a jump it learns the room anew for some seconds, and the
@@ -336,14 +336,14 @@ static int left_i = 0;
 static volatile float margin = 100;
 
 static volatile int net_on = 0;
-float vzor_film_margin(void) { return margin; }
+float kinolet_film_margin(void) { return margin; }
 /* How loud the voice is that the neural canceller found under the film, dB; below 0: it isn't at work. */
-float vzor_film_voice(void) { return net_on ? vzor_dtln_level() : -1; }
-float vzor_film_left(void) { return left; }
+float kinolet_film_voice(void) { return net_on ? kinolet_dtln_level() : -1; }
+float kinolet_film_left(void) { return left; }
 
 /* The last frame's reference, for the test recording (silence where there was none). */
 static float ref_was[MAX_FRAME];
-const float* vzor_film_ref(void) { return ref_was; }
+const float* kinolet_film_ref(void) { return ref_was; }
 
 static void margin_update(const float* mic, const float* film, const float* res, double eref, int frames, int rate, int playing) {
   if (band_rate != rate) {
@@ -423,7 +423,7 @@ static void margin_update(const float* mic, const float* film, const float* res,
   if (hiss > 0) margin -= hiss;
 }
 
-/* Since the last vzor_film_stats: capture frames seen, frames with a file, their mean square. */
+/* Since the last kinolet_film_stats: capture frames seen, frames with a file, their mean square. */
 static long long st_calls = 0, st_used = 0;
 static double st_ref = 0, st_mic = 0;
 static int st_rate = 0, st_frames = 0;
@@ -529,7 +529,7 @@ static void reference(double from, double step, float gain, float* out, int n) {
 
 /* Speaker reference: the other person's voice from the WebRTC renderer, taken out of the
  * microphone the same way the film is. A ring buffer holds the last SP_RING_MS ms of rendered
- * audio; vzor_speaker_cancel reads its newest frame and feeds it to a second SpeexDSP MDF instance.
+ * audio; kinolet_speaker_cancel reads its newest frame and feeds it to a second SpeexDSP MDF instance.
  * The renderer hands audio over before the speaker plays it, so the echo always comes later, and
  * TAIL (0.8 s) covers the roundtrip whatever the phone: MDF only models an echo that comes after
  * its reference, so a fixed delay longer than a fast phone's roundtrip would cancel nothing.
@@ -549,10 +549,10 @@ static int sp_write = 0;
 static long long sp_written = 0;
 static int sp_fresh = 0;   /* new stream: the canceller starts over (set by feed, used by cancel) */
 static int sp_idle = 0;    /* capture frames since the last feed */
-static SpeexEchoState* mdf_sp = NULL; /* only touched by vzor_speaker_cancel (the capture thread) */
+static SpeexEchoState* mdf_sp = NULL; /* only touched by kinolet_speaker_cancel (the capture thread) */
 static int mdf_sp_rate = 0, mdf_sp_frames = 0;
 
-void vzor_speaker_feed(const float* pcm, int frames, int rate) {
+void kinolet_speaker_feed(const float* pcm, int frames, int rate) {
     if (frames <= 0 || frames > MAX_FRAME || rate <= 0) return;
     if (!sp_mu_ready) { lock_init(&sp_mu); sp_mu_ready = 1; }
     lock(&sp_mu);
@@ -574,7 +574,7 @@ void vzor_speaker_feed(const float* pcm, int frames, int rate) {
     unlock(&sp_mu);
 }
 
-void vzor_speaker_cancel(float* x, int frames, int rate) {
+void kinolet_speaker_cancel(float* x, int frames, int rate) {
     if (!sp_mu_ready || frames <= 0 || frames > MAX_FRAME) return;
     if (!try_lock(&sp_mu)) return;
     if (sp_ring_rate != rate || sp_ring_cap <= 0 || sp_written < 2 * frames || ++sp_idle > SP_STALE) {
@@ -946,7 +946,7 @@ static long long q_done = 0;            /* samples the canceller gave back */
 static long long q_skip_at = 0;
 static int q_skip = 0;                  /* of them, from q_skip_at on, to leave out */
 
-void vzor_film_cancel(float* x, int frames, int rate) {
+void kinolet_film_cancel(float* x, int frames, int rate) {
   if (!mu_ready || !file || frames <= 0 || frames > MAX_FRAME) {
     q_frames = 0;
     net_on = 0;
@@ -994,7 +994,7 @@ void vzor_film_cancel(float* x, int frames, int rate) {
   memmove(q_out, q_out + frames, sizeof(float) * q_out_n);
 }
 
-/* The neural canceller after this one (vzor_dtln.c): what it gets, and whether its voice goes out. */
+/* The neural canceller after this one (kinolet_dtln.c): what it gets, and whether its voice goes out. */
 static float net_in[MAX_FRAME];
 static float net_echo[MAX_FRAME]; /* the film as the canceller found it there */
 static float net_want = 0;
@@ -1003,7 +1003,7 @@ static float net_want = 0;
 static float net_ref[MAX_FRAME];
 
 static void film_net(float* x, int frames, int rate) {
-  if (!vzor_dtln_ready(rate)) {
+  if (!kinolet_dtln_ready(rate)) {
     net_on = 0;
     film_frame(x, frames, rate);
     return;
@@ -1014,7 +1014,7 @@ static void film_net(float* x, int frames, int rate) {
   memset(net_echo, 0, sizeof(net_echo));
   film_frame(x, frames, rate);
   /* Always through it while there is a film, so that the voice doesn't jump in time as it stops. */
-  vzor_dtln_process(net_in, net_echo, net_ref, x, frames, rate, net_want);
+  kinolet_dtln_process(net_in, net_echo, net_ref, x, frames, rate, net_want);
   net_on = net_want > 0;
 }
 
@@ -1249,8 +1249,8 @@ static void room_use(int rate) {
   keep_restore();
 }
 
-int vzor_film_stats(double* out, int n) {
-  double v[VZOR_FILM_STATS] = {0};
+int kinolet_film_stats(double* out, int n) {
+  double v[KINOLET_FILM_STATS] = {0};
   ensure_lock();
   lock(&mu);
   v[0] = file ? 1 : 0;
@@ -1280,7 +1280,7 @@ int vzor_film_stats(double* out, int n) {
   st_clip = 0;
   st_ref = st_mic = 0;
   room_save();
-  int k = n < VZOR_FILM_STATS ? n : VZOR_FILM_STATS;
+  int k = n < KINOLET_FILM_STATS ? n : KINOLET_FILM_STATS;
   for (int i = 0; i < k; i++) out[i] = v[i];
   return k;
 }

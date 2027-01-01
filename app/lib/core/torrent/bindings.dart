@@ -1,5 +1,5 @@
-// From libtorrent_flutter 2.0.0 (github.com/ayman708-UX/libtorrent_flutter, GPL-3.0, as Vzor),
-// changed for Vzor: its own native library (app/native/torrent, built from libtorrent's source),
+// From libtorrent_flutter 2.0.0 (github.com/ayman708-UX/libtorrent_flutter, GPL-3.0, as Kinolet),
+// changed for Kinolet: its own native library (app/native/torrent, built from libtorrent's source),
 // trackers kept in the app, the CA list on every platform.
 // FFI bindings mirroring torrent_bridge.h : cross-platform library loader.
 
@@ -321,19 +321,19 @@ String readCharArray(Array<Char> arr, int maxLen) {
 
 // ─── Cross-platform library resolution ──────────────────────────────────────
 DynamicLibrary _openNativeLib() {
-  // Vzor: libvzortorrent, put in the app next to the program (app/native/torrent).
+  // Kinolet: libkinolettorrent, put in the app next to the program (app/native/torrent).
   final exe = File(Platform.resolvedExecutable).parent.path;
   if (Platform.isWindows) {
-    return DynamicLibrary.open('$exe\\vzortorrent.dll');
+    return DynamicLibrary.open('$exe\\kinolettorrent.dll');
   } else if (Platform.isAndroid) {
-    return DynamicLibrary.open('libvzortorrent.so');
+    return DynamicLibrary.open('libkinolettorrent.so');
   } else if (Platform.isLinux) {
-    return DynamicLibrary.open('$exe/lib/libvzortorrent.so');
+    return DynamicLibrary.open('$exe/lib/libkinolettorrent.so');
   } else if (Platform.isMacOS) {
-    return DynamicLibrary.open('${File(exe).parent.path}/Frameworks/libvzortorrent.dylib');
+    return DynamicLibrary.open('${File(exe).parent.path}/Frameworks/libkinolettorrent.dylib');
   } else if (Platform.isIOS) {
     // Put into the app's Frameworks by tools/ios-native/build.sh (app/native/torrent/build-ios.sh).
-    return DynamicLibrary.open('$exe/Frameworks/libvzortorrent.dylib');
+    return DynamicLibrary.open('$exe/Frameworks/libkinolettorrent.dylib');
   }
   throw UnsupportedError('Unsupported platform: ${Platform.operatingSystem}');
 }

@@ -44,7 +44,7 @@ class Voice extends ChangeNotifier {
   }
   static final shared = Voice._();
 
-  /// False in the TV build (Vzor-android-tv.apk): it comes without WebRTC, any call to it would crash.
+  /// False in the TV build (Kinolet-android-tv.apk): it comes without WebRTC, any call to it would crash.
   static bool available = true;
 
   static Future<void> detect() async {
@@ -142,7 +142,7 @@ class Voice extends ChangeNotifier {
     try {
       final dir = await getExternalStorageDirectory();
       if (dir == null) return;
-      await WebRTC.invokeMethod<void, dynamic>('vzorFilm', {'op': 'dump', 'dir': dir.path, 'seconds': 300});
+      await WebRTC.invokeMethod<void, dynamic>('kinoletFilm', {'op': 'dump', 'dir': dir.path, 'seconds': 300});
       Diag.log('voice', 'dump', {'dir': dir.path});
     } catch (e) {
       Diag.log('voice', 'dump-failed', {'error': '$e'});
@@ -170,7 +170,7 @@ class Voice extends ChangeNotifier {
       // Under the same track id the far end's silence below would be this microphone's.
       var sdp = offer.sdp ?? '';
       for (final t in _mic!.getAudioTracks()) {
-        if (t.id != null) sdp = sdp.replaceAll(t.id!, 'vzor-loop-test');
+        if (t.id != null) sdp = sdp.replaceAll(t.id!, 'kinolet-loop-test');
       }
       await b.setRemoteDescription(RTCSessionDescription(sdp, offer.type));
       final answer = await b.createAnswer();
@@ -439,7 +439,7 @@ class Voice extends ChangeNotifier {
   /// iPhone/Mac: the audio session and the WebRTC audio engine as the system sees them.
   Future<void> _logAudioState() async {
     try {
-      final st = await WebRTC.invokeMethod<dynamic, dynamic>('vzorAudioState');
+      final st = await WebRTC.invokeMethod<dynamic, dynamic>('kinoletAudioState');
       Diag.log('voice', 'audio-state', {'state': st});
     } catch (_) {}
   }
@@ -450,7 +450,7 @@ class Voice extends ChangeNotifier {
   Future<double?> _voiceProbability() async {
     if (_noVad) return null;
     try {
-      final v = await WebRTC.invokeMethod<double, dynamic>('vzorVoice');
+      final v = await WebRTC.invokeMethod<double, dynamic>('kinoletVoice');
       if (v == null) _noVad = true;
       // Negative: RNNoise is switched off completely (noise setting off), the level decides.
       return _noVad || v == null || v < 0 ? null : v;
@@ -463,7 +463,7 @@ class Voice extends ChangeNotifier {
   /// RNNoise noise removal on or off, as the noise setting says.
   Future<void> _applyNoiseFilter() async {
     try {
-      await WebRTC.invokeMethod<void, dynamic>('vzorNoiseFilter', {
+      await WebRTC.invokeMethod<void, dynamic>('kinoletNoiseFilter', {
         'enabled': Settings.shared.noise == NoiseMode.strong,
         // Off: RNNoise doesn't touch the microphone at all (not even for speech detection).
         'bypass': Settings.shared.noise == NoiseMode.off,
@@ -594,7 +594,7 @@ class Voice extends ChangeNotifier {
 
   Future<void> _audioGuard(bool on) async {
     try {
-      await WebRTC.invokeMethod<void, dynamic>('vzorAudioGuard', {'enabled': on});
+      await WebRTC.invokeMethod<void, dynamic>('kinoletAudioGuard', {'enabled': on});
       _guarded = on;
     } catch (e) {
       _guarded = false;
@@ -878,7 +878,7 @@ class _Talk {
   }
 
   /// The native side's last readings of held voice (0..1: RNNoise hears a voice that holds its
-  /// loudness for a while, as vowels do; a knock dies away at once, see vzor_denoise.c).
+  /// loudness for a while, as vowels do; a knock dies away at once, see kinolet_denoise.c).
   final _voice = <double>[];
   double get voiceAvg => _voice.isEmpty ? 0 : _voice.reduce((a, b) => a + b) / _voice.length;
   double lastLevel = 0;

@@ -21,7 +21,7 @@ import 'src/messages.g.dart';
 class VideoPlayerTizen extends platform_interface.VideoPlayerPlatform {
   final TizenVideoPlayerApi _api = TizenVideoPlayerApi();
 
-  static const _overlay = MethodChannel('vzor/video_overlay');
+  static const _overlay = MethodChannel('kinolet/video_overlay');
   static final _overlays = <int>{};
 
   /// The film on the TV's own video plane, seen through a hole in the app. Each frame drawn by

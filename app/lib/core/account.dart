@@ -10,7 +10,7 @@ import 'diag.dart';
 import 'library.dart';
 import 'people.dart';
 
-/// Which Supabase project the account and sync live in: the shared Vzor one or the user's own.
+/// Which Supabase project the account and sync live in: the shared one or the user's own.
 class Supabase {
   static const defaultUrl = 'https://fpzaiysqbblkdtryqzle.supabase.co';
   static const defaultKey = 'sb_publishable_KTPlIsSo97VV11Dw10UggQ_YqwNTHm8';

@@ -154,7 +154,7 @@ class TransferServer extends ChangeNotifier {
       final resp = await req.close().timeout(timeout);
       if (resp.statusCode != 200) return null;
       final j = jsonDecode(await utf8.decoder.bind(resp).join());
-      return j is Map && j['app'] == 'vzor' ? j : null;
+      return j is Map && j['app'] == 'kinolet' ? j : null;
     } catch (_) {
       return null;
     } finally {
@@ -253,7 +253,7 @@ class TransferServer extends ChangeNotifier {
       final path = req.uri.path;
       if (path == '/hello') {
         r.headers.contentType = ContentType.json;
-        r.write(jsonEncode({'app': 'vzor', 'device': Realtime.shared.deviceID, 'name': name, 'port': port}));
+        r.write(jsonEncode({'app': 'kinolet', 'device': Realtime.shared.deviceID, 'name': name, 'port': port}));
         return;
       }
       if (req.method == 'POST' && path == '/offer') {

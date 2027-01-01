@@ -1,16 +1,16 @@
-// Vzor: GTCRN (a small neural network, 48 K parameters, github.com/Xiaobin-Rong/gtcrn, MIT) for the
+// Kinolet: GTCRN (a small neural network, 48 K parameters, github.com/Xiaobin-Rong/gtcrn, MIT) for the
 // voice band, RNNoise for the rest. GTCRN keeps the voice cleaner than RNNoise (on real speech and
 // noises: PESQ 2.21 against 1.85, SI-SDR 14.1 against 8.3 dB) but works at 16 kHz only, so the
 // microphone is taken down to 16 kHz for it and back up, and above 8 kHz RNNoise's output is used.
 // Both paths are delayed alike, so the two halves meet where they should: 34 ms at 48 kHz.
-#include "vzor_gtcrn.h"
+#include "kinolet_gtcrn.h"
 
 #include <math.h>
 #include <string.h>
 
 /* The generated network: one 16 ms frame of 257 bins, its caches in and out (gtcrn_step). */
 #include "../gtcrn/gtcrn_model.inc"
-/* SpeexDSP's real FFT (smallft, built in vzor_echo.c). */
+/* SpeexDSP's real FFT (smallft, built in kinolet_echo.c). */
 struct drft_lookup {
   int n;
   float* trigcache;
@@ -51,7 +51,7 @@ static float delay[DELAY_MAX], delay_lo[DELAY_MAX];
 static float share = 1; /* of the network in the voice band, moving to what is asked */
 static int delay_i = 0;
 
-int vzor_gtcrn_supported(int rate) { return rate == 16000 || rate == 32000 || rate == 48000; }
+int kinolet_gtcrn_supported(int rate) { return rate == 16000 || rate == 32000 || rate == 48000; }
 
 /* Windowed-sinc low-pass at 7.6 kHz for [rate], [n] taps (odd), Blackman window, unity gain. */
 static void design(int rate, int n) {
@@ -151,10 +151,10 @@ static float pop16(void) {
 }
 
 static float high = 1, high_want = 1;
-void vzor_gtcrn_high(float want) { high_want = want; }
+void kinolet_gtcrn_high(float want) { high_want = want; }
 
-void vzor_gtcrn_process(const float* in, const float* rn, float* out, int frames, int rate, float want) {
-  if (!vzor_gtcrn_supported(rate) || frames > MAX_FRAME) return;
+void kinolet_gtcrn_process(const float* in, const float* rn, float* out, int frames, int rate, float want) {
+  if (!kinolet_gtcrn_supported(rate) || frames > MAX_FRAME) return;
   if (rate != rate_) reset(rate);
   if (f_ == 1) {
     for (int i = 0; i < frames; i++) {

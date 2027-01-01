@@ -1,6 +1,6 @@
 #import "AudioManager.h"
 #import "AudioProcessingAdapter.h"
-#import "VzorDenoise.h"
+#import "KinoletDenoise.h"
 
 @implementation AudioManager {
   RTCDefaultAudioProcessingModule* _audioProcessingModule;
@@ -27,8 +27,8 @@
     _capturePostProcessingAdapter = [[AudioProcessingAdapter alloc] init];
     _renderPreProcessingAdapter = [[AudioProcessingAdapter alloc] init];
     _audioProcessingModule.capturePostProcessingDelegate = _capturePostProcessingAdapter;
-    // Vzor: RNNoise noise removal and speech detection on the microphone.
-    [_capturePostProcessingAdapter addProcessing:[[VzorDenoise alloc] init]];
+    // Kinolet: RNNoise noise removal and speech detection on the microphone.
+    [_capturePostProcessingAdapter addProcessing:[[KinoletDenoise alloc] init]];
     _audioProcessingModule.renderPreProcessingDelegate = _renderPreProcessingAdapter;
   }
   return self;

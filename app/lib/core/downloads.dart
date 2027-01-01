@@ -51,7 +51,7 @@ class DownloadItem {
   String? error;
   final double added;
 
-  /// Set when the file comes from another Vzor device in the local network.
+  /// Set when the file comes from another Kinolet device in the local network.
   String? transferURL;
 
   /// The link the file downloads from, while it runs (for watching while it downloads).
@@ -194,7 +194,7 @@ class DownloadCenter extends ChangeNotifier {
     return added;
   }
 
-  /// Files offered by another Vzor device: downloaded straight from it.
+  /// Files offered by another Kinolet device: downloaded straight from it.
   void enqueueTransfer(List<Map<String, dynamic>> files, String base, String pin) {
     for (final f in files) {
       final src = DownloadItem.fromJson(f['item']);

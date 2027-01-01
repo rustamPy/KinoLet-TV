@@ -8,7 +8,7 @@
 PRODUCT_NAME = Kinolet
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.rustampy.vzor-tizen
+PRODUCT_BUNDLE_IDENTIFIER = com.rustampy.kinolet
 
 // The copyright displayed in application information
 PRODUCT_COPYRIGHT = Copyright © 2026 Kinolet. All rights reserved.

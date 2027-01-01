@@ -1,12 +1,12 @@
-#include "vzor_denoise.h"
+#include "kinolet_denoise.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
 #include "rnnoise.h"
-#include "vzor_echo.h"
-#include "vzor_gtcrn.h"
+#include "kinolet_echo.h"
+#include "kinolet_gtcrn.h"
 
 #define RN_FRAME 480 /* RNNoise works on 10 ms at 48 kHz */
 #define MAX_FRAME 960
@@ -75,7 +75,7 @@ static int clear_hang = 0; /* frames a clear voice still counts as such */
 static unsigned char dense[DENSE_WIN];
 static int dense_i = 0, dense_n = 0;
 
-/* Behind the neural canceller (vzor_dtln.c) no more guessing is needed: with the film alone its output
+/* Behind the neural canceller (kinolet_dtln.c) no more guessing is needed: with the film alone its output
  * is 0-27 dB (99% of the time, two films' loud parts), a quiet voice beside the phone is 36 (23.12). */
 #define NET_ABOVE 30.0f
 #define NET_OPEN 2
@@ -98,7 +98,7 @@ static void gate_update(float p, float db, float over) {
   } else if (gate_hang > 0) {
     gate_hang--;
   }
-  if (vzor_film_paused()) {
+  if (kinolet_film_paused()) {
     /* The film is paused: no film voices to keep out, down in about half a second (it took some
      * 20 s and cut the voice that long after a pause, 20.12). */
     others += (GATE_MIN - others) * 0.02f;
@@ -125,16 +125,16 @@ static void gate_apply(float* x, int n) {
   }
 }
 
-void vzor_denoise_set_enabled(int on) { enabled = on ? 1 : 0; }
+void kinolet_denoise_set_enabled(int on) { enabled = on ? 1 : 0; }
 static volatile int gtcrn = 1, gate = 1;
-void vzor_denoise_set_gtcrn(int on) { gtcrn = on ? 1 : 0; }
-void vzor_denoise_set_gate(int on) { gate = on ? 1 : 0; }
-void vzor_denoise_set_bypass(int on) {
+void kinolet_denoise_set_gtcrn(int on) { gtcrn = on ? 1 : 0; }
+void kinolet_denoise_set_gate(int on) { gate = on ? 1 : 0; }
+void kinolet_denoise_set_bypass(int on) {
   bypass = on ? 1 : 0;
   if (bypass) voice = -1;
 }
-int vzor_denoise_enabled(void) { return enabled; }
-float vzor_denoise_voice(void) { return voice; }
+int kinolet_denoise_enabled(void) { return enabled; }
+float kinolet_denoise_voice(void) { return voice; }
 
 /* Linear resampling of one frame; [prev] is the sample before x[0] so frames join smoothly. */
 static void resample(const float* x, int n, float prev, float* y, int m) {
@@ -159,7 +159,7 @@ static FILE* dump_f[6]; /* the fifth: the film as the canceller got it; the sixt
 static int dump_at_gen[6];
 static long dump_left[6];
 
-void vzor_denoise_dump(const char* dir, int seconds) {
+void kinolet_denoise_dump(const char* dir, int seconds) {
   if (!dir) return;
   snprintf(dump_dir, sizeof(dump_dir), "%s", dir);
   dump_secs = seconds;
@@ -172,7 +172,7 @@ static void dump(int k, const float* x, const short* s, int n, int rate) {
     dump_at_gen[k] = g;
     if (dump_f[k]) fclose(dump_f[k]);
     char p[600];
-    snprintf(p, sizeof(p), "%s/vzor-%d-%d.pcm", dump_dir, k, rate);
+    snprintf(p, sizeof(p), "%s/kinolet-%d-%d.pcm", dump_dir, k, rate);
     dump_f[k] = fopen(p, "wb");
     dump_left[k] = (long)dump_secs * rate;
   }
@@ -219,20 +219,20 @@ static void test_voice(float* x, int n, int rate) {
   }
 }
 
-/* Set once the platform hands the raw microphone over (vzor_denoise_early): the film is then taken
+/* Set once the platform hands the raw microphone over (kinolet_denoise_early): the film is then taken
  * out there, before the platform's own processing. */
 static volatile int early = 0;
 
-void vzor_denoise_early(short* pcm, int frames, int channels, int rate) {
+void kinolet_denoise_early(short* pcm, int frames, int channels, int rate) {
   if (!pcm || frames <= 0 || frames > MAX_FRAME || channels < 1 || channels > 2) return;
   early = 1;
   float x[MAX_FRAME];
   for (int i = 0; i < frames; i++) x[i] = channels == 1 ? pcm[i] : 0.5f * ((float)pcm[2 * i] + pcm[2 * i + 1]);
   if (dump_gen) test_voice(x, frames, rate);
   if (dump_gen) dump(0, x, NULL, frames, rate);
-  vzor_film_cancel(x, frames, rate);
+  kinolet_film_cancel(x, frames, rate);
   if (dump_gen) dump(1, x, NULL, frames, rate);
-  if (dump_gen) dump(4, vzor_film_ref(), NULL, frames, rate);
+  if (dump_gen) dump(4, kinolet_film_ref(), NULL, frames, rate);
   for (int i = 0; i < frames; i++) {
     float v = x[i];
     short s = (short)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
@@ -240,13 +240,13 @@ void vzor_denoise_early(short* pcm, int frames, int channels, int rate) {
   }
 }
 
-void vzor_denoise_process(float* x, int frames, int rate) {
+void kinolet_denoise_process(float* x, int frames, int rate) {
   /* The film out first (it is not noise: its voices would pass as speech), whatever the noise mode. */
   if (dump_gen && x && frames > 0) dump(2, x, NULL, frames, rate);
-  if (!early) vzor_film_cancel(x, frames, rate);
+  if (!early) kinolet_film_cancel(x, frames, rate);
   /* The other person's voice after the platform's own echo canceller, as before: on the raw
    * microphone it had all of the echo to take and the voice sounded worse (20.12, Android). */
-  vzor_speaker_cancel(x, frames, rate);
+  kinolet_speaker_cancel(x, frames, rate);
   if (bypass) return;
   if (!x || frames <= 0 || frames > MAX_FRAME || rate / 100 != frames) return;
   if (!st || st_rate != rate) {
@@ -270,9 +270,9 @@ void vzor_denoise_process(float* x, int frames, int rate) {
   for (int i = 0; i < RN_FRAME; i++) e += in[i] * in[i];
   float db = 10.0f * log10f(e / RN_FRAME + 1.0f);
   float p = rnnoise_process_frame(st, out, in);
-  float net = vzor_film_voice();
-  float over = net >= 0 ? net - NET_ABOVE : vzor_film_margin();
-  int risen = vzor_film_risen() && over < 99;
+  float net = kinolet_film_voice();
+  float over = net >= 0 ? net - NET_ABOVE : kinolet_film_margin();
+  int risen = kinolet_film_risen() && over < 99;
   if (!risen && p > 0.5f && db > (over < 99 ? FILM_MIN : 40.0f) && over > SCORE_ABOVE) {
     if (run > 0 && db >= run_peak - HOLD_DB) {
       run++;
@@ -290,13 +290,13 @@ void vzor_denoise_process(float* x, int frames, int rate) {
   for (int i = 0; i < WINDOW; i++) {
     if (runs[i] > longest) longest = runs[i];
   }
-  int hit = !risen && over < 99 && over > DENSE_ABOVE && p > 0.7f && db > GATE_MIN && vzor_film_left() < DENSE_LEFT;
+  int hit = !risen && over < 99 && over > DENSE_ABOVE && p > 0.7f && db > GATE_MIN && kinolet_film_left() < DENSE_LEFT;
   dense_n += hit - dense[dense_i];
   dense[dense_i] = (unsigned char)hit;
   dense_i = (dense_i + 1) % DENSE_WIN;
   float score = (float)longest / FULL_RUN, often = dense_n / (DENSE * DENSE_WIN);
   if (often > score) score = often;
-  int blind = vzor_film_blind();
+  int blind = kinolet_film_blind();
   if (blind) score = 0; /* may be the film itself: it paused itself so */
   voice = score > 1 ? 1.0f : score;
   if (net >= 0) gate_net(net);
@@ -304,14 +304,14 @@ void vzor_denoise_process(float* x, int frames, int rate) {
   /* The film stands still (its sound has died away too): nothing of it to keep out, so the voice goes
    * out whole, with the noise and the other person taken out only (23.12, asked for by ear). */
   static int still = 0;
-  still = vzor_film_paused() ? still + 1 : 0;
+  still = kinolet_film_paused() ? still + 1 : 0;
   if (still > FREE_AFTER) {
     gain_to = 1;
     gate_hang = 0;
     others = GATE_MIN;
   }
   if (blind && gain_to > BLIND_GAIN) gain_to = BLIND_GAIN;
-  vzor_gtcrn_high(blind || over < 99 ? 0.0f : 1.0f);
+  kinolet_gtcrn_high(blind || over < 99 ? 0.0f : 1.0f);
   /* A clear voice at the microphone goes through RNNoise alone: GTCRN took 13-16 dB off a loud one
    * and nearly all of it above 1 kHz, with no film playing (23.12, a phone's recording). GTCRN
    * keeps the rest: noise, and what is left of the film. */
@@ -339,8 +339,8 @@ void vzor_denoise_process(float* x, int frames, int rate) {
       resample(out, RN_FRAME, last_out, x, frames);
     }
     last_out = out[RN_FRAME - 1];
-    /* GTCRN for the voice band, RNNoise above it (see vzor_gtcrn.c). */
-    if (gtcrn && vzor_gtcrn_supported(rate)) vzor_gtcrn_process(mic, x, x, frames, rate, clear_hang > 0 ? 0.0f : 1.0f);
+    /* GTCRN for the voice band, RNNoise above it (see kinolet_gtcrn.c). */
+    if (gtcrn && kinolet_gtcrn_supported(rate)) kinolet_gtcrn_process(mic, x, x, frames, rate, clear_hang > 0 ? 0.0f : 1.0f);
   }
   if (gate) gate_apply(x, frames);
   if (dump_gen) dump(3, x, NULL, frames, rate);

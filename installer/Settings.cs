@@ -6,15 +6,23 @@ namespace KinoletInstaller;
 /// <summary>What the engine asks about an install. Most of it is for other apps and stays empty.</summary>
 public sealed class Settings : IAppConfig
 {
-    /// <summary>Under the app's earlier name, or everyone would have to sign in to Samsung again. The certificate lives here: with it, the next Kinolet installs over this one without a sign-in.</summary>
+    /// <summary>The certificate lives here: with it, the next Kinolet installs over this one without a sign-in.</summary>
     public static readonly string Folder = Environment.GetEnvironmentVariable("KINOLET_INSTALLER_DIR") is { Length: > 0 } d
         ? d
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "VzorInstaller");
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "KinoletInstaller");
 
     public static string Certificates => Path.Combine(Folder, "Certificate");
 
     public static void Prepare()
     {
+        // The folder had another name up to 1.0.7. Its certificate is taken over, or everyone signs in to Samsung again.
+        if (!Directory.Exists(Folder) && Path.GetDirectoryName(Folder) is { } parent && Directory.Exists(parent))
+            foreach (var old in Directory.EnumerateDirectories(parent, "*Installer"))
+                if (File.Exists(Path.Combine(old, "ca", "vd_tizen_dev_author_ca.cer")) && Directory.Exists(Path.Combine(old, "Certificate")))
+                {
+                    try { Directory.Move(old, Folder); } catch (IOException) { }
+                    break;
+                }
         Directory.CreateDirectory(Folder);
         // The engine keeps the certificate's password next to it, so only this user may look in.
         if (!OperatingSystem.IsWindows())

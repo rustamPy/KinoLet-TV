@@ -13,7 +13,7 @@ description: "Publish a new version of Kinolet on GitHub - version, builds, test
    tool/release.sh prepare 1.0.7
    ```
    It writes the version in all four files, commits it, builds, tests and signs. Nothing is public yet. On `STOP` read the log it names, repair, commit, run it again.
-3. **The notes**, in a temporary file, in Russian. Start from the last ones: `gh release view -R rustamPy/Vzor-Samsung-TV --json body --jq .body`.
+3. **The notes**, in a temporary file, in Russian. Start from the last ones: `gh release view -R rustamPy/KinoLet-TV --json body --jq .body`.
    - The first list is `**Новое в 1.0.7**` and lines with `- `: the app shows exactly this list to people on the TV. Short, about what they notice. No emojis.
    - Keep the Mac and Windows commands and the line about «Обновить».
    - Keep and correct the last paragraph: what was not tried on a real TV or a real Windows.
@@ -30,4 +30,4 @@ description: "Publish a new version of Kinolet on GitHub - version, builds, test
 - Publish past a `STOP`, or make the checks milder to get through.
 - Push with force, or leave out a failed check in the answer.
 
-Stopped in the middle of the upload: the release is a draft that only the owner sees. Look at it with `gh release view v1.0.7 -R rustamPy/Vzor-Samsung-TV --json isDraft,assets`. Delete only that draft, after making sure `isDraft` is `true`, and publish again.
+Stopped in the middle of the upload: the release is a draft that only the owner sees. Look at it with `gh release view v1.0.7 -R rustamPy/KinoLet-TV --json isDraft,assets`. Delete only that draft, after making sure `isDraft` is `true`, and publish again.

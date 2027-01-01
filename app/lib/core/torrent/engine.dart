@@ -1,5 +1,5 @@
-// From libtorrent_flutter 2.0.0 (github.com/ayman708-UX/libtorrent_flutter, GPL-3.0, as Vzor),
-// changed for Vzor: its own native library (app/native/torrent, built from libtorrent's source),
+// From libtorrent_flutter 2.0.0 (github.com/ayman708-UX/libtorrent_flutter, GPL-3.0, as Kinolet),
+// changed for Kinolet: its own native library (app/native/torrent, built from libtorrent's source),
 // trackers kept in the app, the CA list on every platform.
 // LibtorrentFlutter : Main engine class.
 // Manages a libtorrent session with automatic tracker injection,
@@ -24,10 +24,10 @@ import 'models.dart';
 class TrackerManager {
   static final List<String> _extraTrackers = [];
 
-  /// Vzor: the built-in trackers (for giving them by IP, see Torrents).
+  /// Kinolet: the built-in trackers (for giving them by IP, see Torrents).
   static List<String> get builtIn => List.unmodifiable(_extraTrackers);
 
-  /// Vzor: public trackers kept in the app (ngosang/trackerslist "best", December 2026), no request
+  /// Kinolet: public trackers kept in the app (ngosang/trackerslist "best", December 2026), no request
   /// at start. Peers come mostly through DHT and from other peers anyway.
   static void useBuiltIn() {
     _extraTrackers
@@ -172,7 +172,7 @@ class LibtorrentFlutter {
     final lib = TorrentBridgeBindings.open();
     engine._b = lib;
 
-    // Vzor: the statically linked OpenSSL sees no system certificates on any platform (a sandboxed
+    // Kinolet: the statically linked OpenSSL sees no system certificates on any platform (a sandboxed
     // Mac app can't read Homebrew's either), so HTTPS trackers get the app's copy of Mozilla's list.
     {
       try {
@@ -181,7 +181,7 @@ class LibtorrentFlutter {
         // bundle with the plugin, copy it to an ordinary app-readable file,
         // and set SSL_CERT_FILE before the native libtorrent session starts.
         final certDir = Directory(
-          '${Directory.systemTemp.path}/vzor_torrent',
+          '${Directory.systemTemp.path}/kinolet_torrent',
         );
         await certDir.create(recursive: true);
 
@@ -436,7 +436,7 @@ class LibtorrentFlutter {
   /// Set download speed limit in bytes/sec (0 = unlimited).
   void setDownloadLimit(int bps) => _b.setDownloadLimit(_session, bps);
 
-  /// Vzor: DHT start nodes by IP ("1.2.3.4:6881,...").
+  /// Kinolet: DHT start nodes by IP ("1.2.3.4:6881,...").
   /// Bytes of [file] downloaded, -1 when unknown.
   int fileDone(int torrentId, int file) => _b.getFileDone(_session, torrentId, file);
 
@@ -449,7 +449,7 @@ class LibtorrentFlutter {
     }
   }
 
-  /// Vzor: listen and go out on [ifaces] ("10.20.0.1:0"; '' for every address).
+  /// Kinolet: listen and go out on [ifaces] ("10.20.0.1:0"; '' for every address).
   void setListen(String ifaces) {
     final p = (ifaces.isEmpty ? '0.0.0.0:0' : ifaces).toNativeUtf8();
     try {
@@ -557,7 +557,7 @@ class LibtorrentFlutter {
     Pointer<Utf8> message,
     Pointer<Void> userData,
   ) {
-    // Vzor: what says why peers don't come (trackers, DHT, the listen port, errors) goes to the
+    // Kinolet: what says why peers don't come (trackers, DHT, the listen port, errors) goes to the
     // journal, a limited number per run.
     if (_alertsLogged >= 800) return;
     final msg = message.toDartString();

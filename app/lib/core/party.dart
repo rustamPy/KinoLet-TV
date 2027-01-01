@@ -122,7 +122,7 @@ class PartyMessage {
   final DateTime at = DateTime.now();
 }
 
-/// Watching together: a room is a public Realtime channel on the shared Vzor server, joined by a
+/// Watching together: a room is a public Realtime channel on the shared server, joined by a
 /// 6-character code. Only commands travel (play, pause, seek, episode, chat); everyone streams the
 /// video from their own source. The longest-present member is the leader and sends the clock.
 /// A join that another join (or leaving) replaced: it ends quietly, without leaving the room.
@@ -351,7 +351,7 @@ class WatchParty extends ChangeNotifier {
     code = c;
     _joinedAt = DateTime.now().millisecondsSinceEpoch;
     Diag.log('party', 'open', {'code': c});
-    _socket = _Socket('realtime:vzor-party-$c', _handle, (ok) {
+    _socket = _Socket('realtime:kinolet-party-$c', _handle, (ok) {
       connected = ok;
       if (ok) _announce();
       if (ok && _waiting != null) _broadcast('hello', {'ask': true});

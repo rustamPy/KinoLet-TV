@@ -205,8 +205,8 @@ public sealed class MainWindow : Window, IAsk
         {
             Add(Head(T("Телевизор готов", "The TV is ready")), TvCard(tv));
             if (f.Earlier is not null)
-                Add(Say(T($"На телевизоре есть прежний Vzor ({f.Earlier}). Обновить его нельзя: у нового Kinolet другой номер приложения, и телевизор поставит его рядом.",
-                        $"The TV has an earlier Vzor ({f.Earlier}). It can't be updated: the new Kinolet has another app ID, so the TV puts it next to the old one."), Ink),
+                Add(Say(T($"На телевизоре есть прежняя версия приложения ({f.Earlier}), под старым названием. Обновить её нельзя: у Kinolet другой номер приложения, и телевизор поставит его рядом.",
+                        $"The TV has an earlier version of the app ({f.Earlier}), under its old name. It can't be updated: Kinolet has another app ID, so the TV puts it next to the old one."), Ink),
                     Say(T("Списки появятся в новом, когда войдёшь по почте. Сначала войди в старом, чтобы они сохранились. Потом старый можно удалить на телевизоре.",
                         "Your lists appear in the new one after you sign in by email. Sign in on the old one first, so they are saved. Then you can delete the old one on the TV.")));
             else

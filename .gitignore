@@ -4,3 +4,7 @@
 .claude/settings.local.json
 tool/sign/bin/
 tool/sign/obj/
+# Written by Flutter with the paths of one computer.
+app/ios/Flutter/Generated.xcconfig
+app/ios/Flutter/flutter_export_environment.sh
+app/ios/Flutter/ephemeral/flutter_native_integration.env
