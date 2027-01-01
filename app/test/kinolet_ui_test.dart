@@ -13,10 +13,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vzor/core/detail_cache.dart';
 import 'package:vzor/core/library.dart';
 import 'package:vzor/core/phone_login.dart';
+import 'package:vzor/core/profile.dart';
 import 'package:vzor/core/premium.dart';
 import 'package:vzor/core/settings.dart';
 import 'package:vzor/core/providers/site_provider.dart';
 import 'package:vzor/main.dart';
+import 'package:vzor/ui/avatar.dart';
 import 'package:vzor/ui/detail.dart';
 import 'package:vzor/ui/home.dart';
 import 'package:vzor/ui/library_screen.dart';
@@ -397,12 +399,55 @@ void main() {
       await t.remote([down], then: 300);
     }
     await t.remote([ok]);
-    expect(find.text('Год рождения'), findsOneWidget);
+    expect(find.text('Год рождения'), findsNothing);
     expect(qr, findsNothing);
     expect(find.descendant(of: find.byWidget(FocusManager.instance.primaryFocus!.context!.widget), matching: find.text('У меня уже есть аккаунт')), findsOneWidget,
         reason: 'the remote stays on its button');
     await t.shot('tv-sign-up');
     await t.back();
+    expect(find.byType(TvHome), findsOneWidget);
+    await t.close();
+  });
+
+  _walk('the profile on a TV: the nick, the picture and its colour with the remote', (t) async {
+    await t.open();
+    addTearDown(() {
+      Profile.shared.setNick('');
+      Profile.shared.setAvatar('');
+    });
+    editProfile(t.element(find.byType(TvHome)));
+    await t.settle();
+    expect(find.text('Фото'), findsNothing); // a TV has none to choose from
+    // Everything is reached by the arrows alone, starting where the page puts the remote.
+    FocusNode at() => FocusManager.instance.primaryFocus!;
+    bool on(Finder f) => f.evaluate().isNotEmpty && (at().rect.overlaps(t.getRect(f.first)) && at().rect.contains(t.getRect(f.first).center));
+    Future<void> go(Finder f) async {
+      for (var i = 0; i < 40 && !on(f); i++) {
+        final to = t.getRect(f.first).center, from = at().rect.center, d = to - from;
+        final was = at();
+        await t.remote([d.dx.abs() > 260 || d.dy.abs() < 12 ? (d.dx > 0 ? right : left) : (d.dy > 0 ? down : up)], then: 100);
+        if (at() == was) await t.remote([d.dy > 0 ? down : up], then: 100);
+      }
+      expect(on(f), isTrue, reason: 'reached $f');
+      await t.remote([ok], then: 200);
+    }
+
+    await go(find.text('Иконка'));
+    await go(find.byIcon(avatarIcons[3]));
+    await t.shot('tv-profile');
+    final blue = find.byWidgetPredicate((w) => w is Container && w.decoration is BoxDecoration && (w.decoration! as BoxDecoration).color == avatarColors[2] && w.constraints?.maxWidth == 30);
+    await go(blue);
+    for (final c in ['А', 'Н', 'Я']) {
+      await go(find.text(c));
+    }
+    expect(find.text('Аня'), findsOneWidget);
+    await go(find.text('Сохранить'));
+    await t.settle();
+    expect(Profile.shared.nick, 'Аня');
+    expect(Profile.shared.avatar, 'p:3:2');
+    // The menu at the left shows the same picture.
+    expect(find.descendant(of: find.byType(SideRail), matching: find.byIcon(avatarIcons[3])), findsOneWidget);
+    await t.shot('tv-profile-menu');
     expect(find.byType(TvHome), findsOneWidget);
     await t.close();
   });

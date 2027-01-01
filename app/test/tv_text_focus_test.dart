@@ -62,7 +62,7 @@ void main() {
     await t.pump();
     await t.sendKeyEvent(LogicalKeyboardKey.enter);
     await t.pumpAndSettle();
-    expect(find.byType(TextField), findsNWidgets(3));
+    expect(find.byType(TextField), findsNWidgets(2));
     expect(on(t, 'У меня уже есть аккаунт'), isTrue);
   });
 

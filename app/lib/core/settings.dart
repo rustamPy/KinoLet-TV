@@ -39,21 +39,6 @@ class Settings extends ChangeNotifier {
   /// Name shown to friends in a watch-together room. Empty = taken from the account email.
   String nick = '';
 
-  /// The year the viewer was born (0: not told yet) and the highest age mark they accepted the
-  /// warning for (16 or 18; 0: none). Films marked 16+ / 18+ ask for these first.
-  int birthYear = 0, ageAccepted = 0;
-
-  /// Age by the year alone: in their birthday year it can be a year more than it is.
-  int? get age => birthYear == 0 ? null : DateTime.now().year - birthYear;
-
-  void setBirthYear(int year, {int accepted = 0}) {
-    birthYear = year;
-    if (accepted > ageAccepted) ageAccepted = accepted;
-    _p?.setInt('settings.birthYear', year);
-    _p?.setInt('settings.ageAccepted', ageAccepted);
-    notifyListeners();
-  }
-
   // ---- voice in a room
   /// Microphone device id; empty = the system default.
   String mic = '';
@@ -112,15 +97,14 @@ class Settings extends ChangeNotifier {
     skipInserts = _p!.getBool('settings.skipInserts') ?? false;
     glow = _p!.getBool('settings.glow') ?? true;
     nick = _p!.getString('settings.nick') ?? '';
-    birthYear = _p!.getInt('settings.birthYear') ?? 0;
-    ageAccepted = _p!.getInt('settings.ageAccepted') ?? 0;
     mic = _p!.getString('settings.mic') ?? '';
     noise = NoiseMode.values.where((v) => v.name == _p!.getString('settings.noise')).firstOrNull ?? NoiseMode.strong;
     duck = _p!.getBool('settings.duck') ?? true;
     voiceOnJoin = _p!.getBool('settings.voiceOnJoin') ?? true;
     talkPause = _p!.getBool('settings.talkPause') ?? true;
     plainVideo = _p!.getBool('settings.plainVideo') ?? false;
-    quality = _p!.getInt('settings.quality');
+    final q = _p!.getInt('settings.quality') ?? 1080;
+    quality = q == 0 ? null : q;
     kinotonAuto = _p!.getBool('settings.kinotonAuto') ?? true;
     aiProvider = _p!.getString('settings.aiProvider') ?? 'pollinations';
     aiKey = _p!.getString('settings.aiKey') ?? '';
@@ -180,11 +164,7 @@ class Settings extends ChangeNotifier {
   void setQuality(int? h) {
     if (h == quality) return;
     quality = h;
-    if (h == null) {
-      _p?.remove('settings.quality');
-    } else {
-      _p?.setInt('settings.quality', h);
-    }
+    _p?.setInt('settings.quality', h ?? 0); // 0: no wish, unlike never chosen
     notifyListeners();
   }
 

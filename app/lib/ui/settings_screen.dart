@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../core/account.dart';
 import '../core/profile.dart';
 import 'glow.dart';
-import 'age_gate.dart';
 import 'avatar.dart';
 import '../core/premium.dart';
 import '../core/settings.dart';
@@ -265,7 +264,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   trailing: a.syncing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
                   onTap: a.syncing ? null : () => a.syncNow(force: true),
                 ),
-              birthYearTile(context, _icon(CupertinoIcons.calendar)),
               ListTile(
                 leading: _icon(CupertinoIcons.cloud_fill),
                 title: const Text('Сервер синхронизации'),
@@ -432,14 +430,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: const TextStyle(color: AppColors.secondary, fontSize: 12)),
                 trailing: checking ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
                 onTap: () async {
-                  if (up.available != null) return up.install();
+                  if (up.available != null) return Updater.ours ? howToUpdate(context, up.available!) : up.install();
                   if (up.patchReady) return restartForPatch(context);
                   setState(() => checking = true);
                   await up.check(force: true);
                   if (!mounted) return;
                   setState(() => checking = false);
                   if (up.available == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('У тебя последняя версия')));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text(Updater.ours && up.failed
+                            ? 'Не получилось проверить. Проверь интернет и попробуй ещё раз'
+                            : 'У тебя последняя версия')));
+                  } else if (Updater.ours) {
+                    howToUpdate(context, up.available!);
                   }
                 },
               ),
@@ -457,3 +460,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 }
 
+/// A Samsung TV lets only a computer put apps on it: what is new, and how to get it.
+Future<void> howToUpdate(BuildContext context, Update u) => showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Вышла версия ${u.version}'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Открой Vzor Tizen Installer на компьютере и нажми «Обновить». Телевизор должен быть включён.'),
+            if (u.notes.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              for (final l in u.notes.split('\n'))
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text('• $l', style: const TextStyle(color: AppColors.secondary, fontSize: 13)),
+                ),
+            ],
+          ]),
+        ),
+        actions: [TextButton(autofocus: true, onPressed: () => Navigator.pop(d), child: const Text('Понятно'))],
+      ),
+    );

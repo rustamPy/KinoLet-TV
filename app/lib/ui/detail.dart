@@ -159,16 +159,14 @@ class _DetailScreenState extends State<DetailScreen> {
   }
 
   /// The page's age mark (0: none or not loaded yet).
-  int get _ageMark => detail?.age ?? 0;
 
   Future<void> _play(Episode e) async {
-    if (!await ageCheck(context, _ageMark) || !mounted) return;
     final all = content!.episodes;
     PlayerHost.open(PlayerScreen(media: media, episodes: all, start: all.indexOf(e)));
   }
 
   Future<void> _download({Episode? initial}) async {
-    if (!await ageCheck(context, _ageMark) || !mounted || content == null) return;
+    if (content == null) return;
     showDownloadSheet(context, media, content!, initial: initial);
   }
 

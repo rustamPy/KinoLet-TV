@@ -37,6 +37,7 @@ import 'ui/downloads_screen.dart';
 import 'ui/home.dart';
 import 'core/site_relay.dart';
 import 'ui/library_screen.dart';
+import 'ui/avatar.dart';
 import 'ui/settings_screen.dart';
 import 'ui/rail.dart';
 import 'ui/splash.dart';
@@ -510,7 +511,17 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
         builder: (context, _) {
           final active = DownloadCenter.shared.activeCount;
           Widget icon(int i, bool sel) {
-            final w = Icon(sel ? dest[i].$2 : dest[i].$1);
+            // The profile's own picture, as in the profile; here, it stands in a ring.
+            final w = i == 4
+                ? Container(
+                    width: 26,
+                    height: 26,
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                        shape: BoxShape.circle, border: Border.all(color: sel ? K.amber : Colors.transparent, width: 1.5)),
+                    child: Avatar.mine(size: 19),
+                  )
+                : Icon(sel ? dest[i].$2 : dest[i].$1);
             if (i == 3 && active > 0) return Badge(label: Text('$active'), child: w);
             if (i == 4 && (Updater.shared.available != null || Account.shared.session == null)) {
               return Badge(smallSize: 8, child: w);

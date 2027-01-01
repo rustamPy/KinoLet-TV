@@ -10,6 +10,7 @@ import 'package:shorebird_code_push/shorebird_code_push.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'diag.dart';
+import 'net.dart';
 import 'voice.dart';
 import 'tizen.dart';
 
@@ -38,7 +39,9 @@ class Updater extends ChangeNotifier {
   bool patchReady = false;
   bool _patching = false;
 
-  bool get show => (available != null && available!.version != dismissed) || (patchReady && dismissed != 'patch');
+  /// On a TV no banner lies over the page (the remote is the home screen's own): the mark on the
+  /// profile and the line in it tell.
+  bool get show => !ours && (available != null && available!.version != dismissed) || (patchReady && dismissed != 'patch');
 
   /// "2.6.0" or "2.6.0, патч 3".
   String get currentLabel => patch == null ? current : '$current, патч $patch';
@@ -80,12 +83,50 @@ class Updater extends ChangeNotifier {
     return false;
   }
 
+  /// This app's own releases; Vzor Tizen Installer puts them on the TV.
+  static bool get ours => Tizen.on || Platform.isMacOS;
+  static const releases = 'https://api.github.com/repos/rustamPy/Vzor-Samsung-TV/releases/latest';
+
+  /// The last check got no answer: that is not "you have the newest".
+  bool failed = false;
+
+  Future<void> _checkOurs(bool force) async {
+    if (current.isEmpty) current = (await PackageInfo.fromPlatform()).version;
+    notifyListeners();
+    if (!force && DateTime.now().difference(_lastCheck).inHours < 1) return;
+    _lastCheck = DateTime.now();
+    try {
+      final r = await Net.get(releases, headers: {'Accept': 'application/vnd.github+json', 'User-Agent': 'Vzor-Tizen'})
+          .timeout(const Duration(seconds: 15));
+      if (r.status != 200) throw Exception('HTTP ${r.status}');
+      available = ourRelease(r.body, current);
+      failed = false;
+      Diag.log('app', 'update-check', {'current': current, 'latest': available?.version});
+    } catch (e) {
+      failed = true;
+      Diag.log('app', 'update-check-failed', {'error': '$e'});
+    }
+    notifyListeners();
+  }
+
+  /// GitHub's answer about the latest release, when it is newer than [current].
+  @visibleForTesting
+  static Update? ourRelease(String body, String current) {
+    final j = jsonDecode(body) as Map;
+    final v = RegExp(r'\d+(\.\d+)+').firstMatch('${j['tag_name']}')?[0];
+    if (v == null) throw const FormatException('no version');
+    // The first list of the notes is what is new.
+    final news = [
+      for (final l in '${j['body'] ?? ''}'.split('\n').skipWhile((l) => !l.startsWith('- ')).takeWhile((l) => l.startsWith('- ')))
+        l.substring(2).replaceAll('**', '').trim(),
+    ];
+    return _newer(v, current) ? Update(v, news.join('\n')) : null;
+  }
+
   Future<void> check({bool force = false}) async {
-    if (Tizen.on || Platform.isMacOS) {
-      // The TV gets new versions from Vzor Tizen Installer, and the Mac only previews this app: the
-      // builds listed below are the original Vzor's. Only the version, for the settings.
-      if (current.isEmpty) current = (await PackageInfo.fromPlatform()).version;
-      return notifyListeners();
+    if (ours) {
+      // Not the builds listed below: those are the original Vzor's.
+      return _checkOurs(force);
     }
     if (!force && DateTime.now().difference(_lastCheck).inMinutes < 10) return;
     _lastCheck = DateTime.now();

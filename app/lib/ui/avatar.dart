@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 
 import '../core/account.dart';
 import '../core/profile.dart';
+import 'theme.dart';
+import 'tv_keys.dart';
 import 'widgets.dart';
 
 /// The app's pictures for a profile: an icon on a colour (`p:<icon>:<color>`).
@@ -111,7 +113,10 @@ class Avatar extends StatelessWidget {
 }
 
 /// Changing the nick and the picture, in one sheet.
-Future<void> editProfile(BuildContext context) => showModalBottomSheet<void>(
+/// On a TV a page of its own, with the keys to type with.
+Future<void> editProfile(BuildContext context) => Orientation2.tv
+    ? Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const _ProfileSheet()))
+    : showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
@@ -174,6 +179,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
       setState(() => error = 'Выбери фото или другую картинку');
       return;
     }
+    if (busy) return;
     setState(() => busy = true);
     final p = Profile.shared;
     if (nick.text.trim() != p.nick) await p.setNick(nick.text);
@@ -203,6 +209,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
   Widget build(BuildContext context) {
     final signedIn = Account.shared.session != null;
     final uid = Account.shared.session?.userID ?? '';
+    if (Orientation2.tv) return _tv(uid);
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: SingleChildScrollView(
@@ -224,42 +231,11 @@ class _ProfileSheetState extends State<_ProfileSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          SegmentedButton<_Kind>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: _Kind.icon, label: Text('Иконка')),
-              ButtonSegment(value: _Kind.letter, label: Text('Буква')),
-              ButtonSegment(value: _Kind.photo, label: Text('Фото')),
-            ],
-            selected: {kind},
-            onSelectionChanged: (v) => setState(() {
-              kind = v.first;
-              error = null;
-            }),
-          ),
+          _kinds(),
           const SizedBox(height: 14),
-          if (kind == _Kind.icon) ...[
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (var i = 0; i < avatarIcons.length; i++)
-                _choice(
-                  selected: icon == i,
-                  onTap: () => setState(() => icon = i),
-                  child: Avatar(avatar: 'p:$i:$color', nick: '', size: 44),
-                ),
-            ]),
-            const SizedBox(height: 14),
-          ],
+          if (kind == _Kind.icon) ...[_icons(), const SizedBox(height: 14)],
           if (kind != _Kind.photo) ...[
-            const Text('Цвет', style: TextStyle(color: AppColors.secondary)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (var i = 0; i < avatarColors.length; i++)
-                _choice(
-                  selected: color == i,
-                  onTap: () => setState(() => color = i),
-                  child: Container(width: 30, height: 30, decoration: BoxDecoration(color: avatarColors[i], shape: BoxShape.circle)),
-                ),
-            ]),
+            ..._colors(),
           ] else ...[
             OutlinedButton.icon(
               onPressed: busy || !signedIn ? null : _pickPhoto,
@@ -282,15 +258,117 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     );
   }
 
-  Widget _choice({required bool selected, required VoidCallback onTap, required Widget child}) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: selected ? Colors.white : Colors.transparent, width: 2),
+  Widget _kinds() => SegmentedButton<_Kind>(
+            showSelectedIcon: false,
+            segments: [
+              const ButtonSegment(value: _Kind.icon, label: Text('Иконка')),
+              const ButtonSegment(value: _Kind.letter, label: Text('Буква')),
+              // A TV has no photos of its own; one set on another device stays.
+              if (!Orientation2.tv || photo.isNotEmpty) const ButtonSegment(value: _Kind.photo, label: Text('Фото')),
+            ],
+            selected: {kind},
+            onSelectionChanged: (v) => setState(() {
+              kind = v.first;
+              error = null;
+            }),
+          );
+
+  Widget _icons() => Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < avatarIcons.length; i++)
+                _choice(
+                  selected: icon == i,
+                  onTap: () => setState(() => icon = i),
+                  child: Avatar(avatar: 'p:$i:$color', nick: '', size: 44),
+                ),
+            ]);
+
+  List<Widget> _colors() => [
+            const Text('Цвет', style: TextStyle(color: AppColors.secondary)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < avatarColors.length; i++)
+                _choice(
+                  selected: color == i,
+                  onTap: () => setState(() => color = i),
+                  child: Container(width: 30, height: 30, decoration: BoxDecoration(color: avatarColors[i], shape: BoxShape.circle)),
+                ),
+            ]),
+      ];
+
+  /// The nick typed with the page's own keys, as in the search; the pictures beside them.
+  Widget _tv(String uid) {
+    void type(String s) => setState(() => nick.text = s);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ник и картинка')),
+      body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        SizedBox(
+          width: 320,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(K.pad, 8, 0, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Ник', style: K.label.copyWith(color: K.muted)),
+              const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.only(bottom: 6),
+                decoration: const BoxDecoration(border: Border(bottom: BorderSide(color: K.amber, width: 2))),
+                child: Text(nick.text.isEmpty ? 'Набери ник' : nick.text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: K.card.copyWith(fontSize: 24, height: 1.2, color: nick.text.isEmpty ? K.faint : K.screen)),
+              ),
+              const SizedBox(height: 14),
+              Expanded(
+                child: TvKeys(
+                  onType: (c) {
+                    if (nick.text.characters.length >= 32) return;
+                    final first = nick.text.isEmpty || nick.text.endsWith(' ');
+                    type(nick.text + (first ? c.toUpperCase() : c));
+                  },
+                  onDelete: () => type(nick.text.characters.skipLast(1).toString()),
+                  onClear: () => type(''),
+                ),
+              ),
+            ]),
           ),
-          child: child,
+        ),
+        Expanded(
+          child: ListView(padding: const EdgeInsets.fromLTRB(32, 8, 40, 32), children: [
+            Row(children: [
+              Avatar(avatar: avatar, nick: nick.text, uid: uid, size: 84),
+              const SizedBox(width: 24),
+              Flexible(child: _kinds()),
+            ]),
+            const SizedBox(height: 18),
+            if (kind == _Kind.icon) ...[_icons(), const SizedBox(height: 14)],
+            if (kind != _Kind.photo) ..._colors(),
+            if (error != null)
+              Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+            const SizedBox(height: 20),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FilledButton(autofocus: true, onPressed: _save, child: Text(busy ? 'Сохраняю…' : 'Сохранить')),
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
+  /// A control, not only a tap: the remote could not reach these at all.
+  Widget _choice({required bool selected, required VoidCallback onTap, required Widget child}) => Semantics(
+        button: true,
+        selected: selected,
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const CircleBorder(),
+          child: Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: selected ? Colors.white : Colors.transparent, width: 2),
+            ),
+            child: child,
+          ),
         ),
       );
 }
