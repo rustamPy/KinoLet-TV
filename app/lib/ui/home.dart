@@ -5,10 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/library.dart';
+import '../core/detail_cache.dart';
 import '../core/models.dart';
+import '../core/pictures.dart';
 import '../core/posters.dart';
 import '../core/site.dart';
 import 'library_screen.dart';
+import 'art.dart';
+import 'theme.dart';
+import 'tv_home.dart';
 import 'widgets.dart';
 
 class _Row {
@@ -118,8 +123,23 @@ class _HomeScreenState extends State<HomeScreen> {
     });
     // The site lists only small covers; the big pictures at the top get the sharp ones from their
     // title pages, in the background once the screen is loaded.
-    unawaited(Future.delayed(const Duration(seconds: 2),
-        () => Posters.fetch(carousel, (url) => SiteClient.shared.detail(url, quiet: true))));
+    unawaited(Future.delayed(const Duration(seconds: 2), () async {
+      await Posters.fetch(carousel, (url) => SiteClient.shared.detail(url, quiet: true));
+      await _stills();
+    }));
+  }
+
+  /// Wide pictures for the titles at the top, where the screen is wide: an upright cover covers
+  /// only a part of it. From the title pages just read, one at a time.
+  Future<void> _stills() async {
+    if (!mounted || !wideLayout(context)) return;
+    for (final m in carousel.take(12).toList()) {
+      final d = DetailCache.get(m.url);
+      if (d == null || Pictures.known(m.url) != null) continue;
+      await Pictures.find(m.url, d);
+      if (!mounted) return;
+      setState(() {});
+    }
   }
 
   void _openCategory(String title, String path) {
@@ -128,8 +148,28 @@ class _HomeScreenState extends State<HomeScreen> {
     ));
   }
 
+  void _openHistory() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()));
+
+  /// The same shelves in Kinolet's TV layout.
+  Widget _tv() => Scaffold(
+        body: error != null && latest.isEmpty
+            ? ErrorView(error!, onRetry: () => _load(force: true))
+            : ListenableBuilder(
+                listenable: Listenable.merge([WatchHistory.shared, Posters.changed]),
+                builder: (context, _) {
+                  final h = WatchHistory.shared.entries;
+                  return TvHome(featured: carousel, shelves: [
+                    if (h.isNotEmpty) TvShelf('Продолжить просмотр', watched: h.take(15).toList(), onAll: _openHistory),
+                    if (latest.isNotEmpty || loading) TvShelf('Новинки на сайте', items: latest),
+                    for (final r in rows)
+                      if (r.items.isNotEmpty || loading) TvShelf(r.title, items: r.items, onAll: () => _openCategory(r.title, r.path)),
+                  ]);
+                }),
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (Orientation2.tv) return _tv();
     return Scaffold(
       body: RefreshIndicator(
         onRefresh: () => _load(force: true),
@@ -150,12 +190,12 @@ class _HomeScreenState extends State<HomeScreen> {
               return Padding(
                 padding: const EdgeInsets.only(top: 24),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SectionHeader('Продолжить просмотр',
-                      onAll: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()))),
+                  SectionHeader('Продолжить просмотр', onAll: _openHistory),
                   SizedBox(
-                    height: 150,
+                    height: ContinueCard.height,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
+                      clipBehavior: Clip.none,
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       itemCount: h.length.clamp(0, 15),
                       separatorBuilder: (_, _) => const SizedBox(width: 12),
@@ -221,14 +261,15 @@ class _HeroPagerState extends State<HeroPager> {
 
   @override
   Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    final wide = MediaQuery.sizeOf(context).width > 700;
+    final top = MediaQuery.paddingOf(context).top, size = MediaQuery.sizeOf(context);
+    final wide = wideLayout(context);
+    final n = widget.items.length;
     return SizedBox(
-      height: top + (wide ? 420 : 480),
+      height: wide ? (size.height * .74).clamp(430, 640) : top + 480,
       child: Stack(children: [
         PageView.builder(
           controller: controller,
-          itemCount: widget.items.length,
+          itemCount: n,
           onPageChanged: (i) => setState(() => index = i),
           itemBuilder: (c, i) {
             final item = widget.items[i];
@@ -236,143 +277,103 @@ class _HeroPagerState extends State<HeroPager> {
             return ExcludeFocus(
               excluding: i != index,
               child: GestureDetector(
-              onTap: () => openMedia(context, item),
-              child: Stack(fit: StackFit.expand, children: [
-                NetImage(item.poster, fallback: item.thumb, fit: BoxFit.cover),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x59000000), Colors.transparent, Color(0xD90D0D0F), AppColors.bg],
-                      stops: [0, 0.35, 0.8, 1],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 20,
-                  right: 20,
-                  bottom: 36,
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, height: 1.1)),
-                    if (item.year.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(item.year, style: const TextStyle(color: AppColors.secondary, fontSize: 15)),
-                    ],
-                    const SizedBox(height: 14),
-                    Focus(
-                      canRequestFocus: false,
-                      skipTraversal: true,
-                      onFocusChange: (f) => held = f,
-                      onKeyEvent: (_, e) {
-                        if (e is KeyUpEvent) return KeyEventResult.ignored;
-                        final by = switch (e.logicalKey) {
-                          LogicalKeyboardKey.arrowLeft => -1,
-                          LogicalKeyboardKey.arrowRight => 1,
-                          _ => 0,
-                        };
-                        if (by == 0) return KeyEventResult.ignored;
-                        turn(by + widget.items.length);
-                        return KeyEventResult.handled;
-                      },
-                      child: FilledButton.icon(
-                        onPressed: () => openMedia(context, item),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                onTap: () => openMedia(context, item),
+                child: Stack(fit: StackFit.expand, children: [
+                  if (wide)
+                    Backdrop(wide: Pictures.known(item.url)?.wide, poster: item.poster, thumb: item.thumb)
+                  else ...[
+                    NetImage(item.poster, fallback: item.thumb, fit: BoxFit.cover),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x59000000), Colors.transparent, Color(0xD907080C), K.ink],
+                          stops: [0, 0.35, 0.8, 1],
                         ),
-                        icon: const Icon(CupertinoIcons.play_fill),
-                        label: const Text('Смотреть', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
                       ),
                     ),
-                  ]),
-                ),
-              ]),
+                  ],
+                  Positioned(
+                    left: K.pad,
+                    right: K.pad,
+                    bottom: wide ? 26 : 34,
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 620), child: _words(item, wide)),
+                    ),
+                  ),
+                ]),
               ),
             );
           },
         ),
-        Positioned(
-          bottom: 12,
-          left: 0,
-          right: 0,
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i < widget.items.length && i < 12; i++)
-              AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: i == index ? 16 : 6,
-                height: 6,
-                decoration: BoxDecoration(
-                  color: i == index ? Colors.white : Colors.white38,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-          ]),
-        ),
+        if (!wide) Positioned(bottom: 12, left: K.pad, child: Dots(count: n.clamp(0, 12), at: index)),
       ]),
     );
   }
+
+  Widget _words(MediaItem item, bool wide) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text('Главное сегодня', style: K.label.copyWith(color: K.amber)),
+        const SizedBox(height: 8),
+        Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: K.heroFor(item.title, most: wide ? 70 : 46)),
+        const SizedBox(height: 10),
+        MetaLine(kp: item.kp, words: [item.year, item.info, item.genre]),
+        if (wide && item.summary.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Text(item.summary, maxLines: 3, overflow: TextOverflow.ellipsis, style: K.body),
+        ],
+        SizedBox(height: wide ? 20 : 14),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Focus(
+            canRequestFocus: false,
+            skipTraversal: true,
+            onFocusChange: (f) => held = f,
+            onKeyEvent: (_, e) {
+              if (e is KeyUpEvent) return KeyEventResult.ignored;
+              final by = switch (e.logicalKey) {
+                LogicalKeyboardKey.arrowLeft => -1,
+                LogicalKeyboardKey.arrowRight => 1,
+                _ => 0,
+              };
+              if (by == 0) return KeyEventResult.ignored;
+              turn(by + widget.items.length);
+              return KeyEventResult.handled;
+            },
+            child: FilledButton.icon(
+              onPressed: () => openMedia(context, item),
+              icon: const Icon(CupertinoIcons.play_fill, size: 20),
+              label: const Text('Смотреть'),
+            ),
+          ),
+          if (wide) ...[const SizedBox(width: 24), Dots(count: widget.items.length.clamp(0, 12), at: index)],
+        ]),
+      ]);
 }
 
 class ContinueCard extends StatelessWidget {
   const ContinueCard({super.key, required this.entry});
   final WatchEntry entry;
+  static const width = 240.0, height = width * 9 / 16;
 
   @override
   Widget build(BuildContext context) {
-    final left = (entry.duration - entry.position).clamp(0, double.infinity).toDouble();
     void forget() => forgetTitle(context, entry);
     return GestureDetector(
       onSecondaryTap: forget,
       child: TapCard(
-      onTap: () => openMedia(context, entry.media),
-      onLongPress: forget,
-      builder: (context, focused) => SizedBox(
-        width: 220,
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-            foregroundDecoration: focused ? focusFrame(10) : null,
-            child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              height: 110,
-              width: 220,
-              child: Stack(fit: StackFit.expand, children: [
-                NetImage(
-                  // The episode's own picture, else the title's cover (history saved before 2.9.12 may
-                  // hold a "data:" placeholder as the episode's picture).
-                  [entry.episode.poster, entry.media.poster, entry.media.thumb].firstWhere(NetImage.usable, orElse: () => '') ?? '',
-                  fallback: NetImage.usable(entry.media.poster) ? entry.media.poster : entry.media.thumb,
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                        begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xCC000000)]),
-                  ),
-                ),
-                const Center(child: Icon(CupertinoIcons.play_circle_fill, size: 40, color: Colors.white70)),
-                Positioned(
-                  left: 8,
-                  bottom: 10,
-                  right: 8,
-                  child: Text(entry.episode.isMovie ? 'осталось ${formatMinutes(left)}' : '${entry.episode.shortLabel} · ${formatMinutes(left)}',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: LinearProgressIndicator(value: entry.progress, minHeight: 3, color: AppColors.accent, backgroundColor: Colors.white24),
-                ),
-                // With a remote it is the menu key or a long OK.
-                if (!Orientation2.tv)
-                  Positioned(
+        onTap: () => openMedia(context, entry.media),
+        onLongPress: forget,
+        builder: (context, focused) => SizedBox(
+          width: width,
+          height: height,
+          child: WatchedFace(
+            entry,
+            on: focused,
+            // With a remote it is the menu key or a long OK.
+            corner: Orientation2.tv
+                ? null
+                : Positioned(
                     right: 0,
                     top: 0,
                     child: Semantics(
@@ -383,20 +384,41 @@ class ContinueCard extends StatelessWidget {
                         onTap: forget,
                         child: const Padding(
                           padding: EdgeInsets.all(8),
-                          child: CircleAvatar(radius: 12, backgroundColor: Color(0x99000000), child: Icon(CupertinoIcons.xmark, size: 12, color: Colors.white)),
+                          child: CircleAvatar(
+                              radius: 12, backgroundColor: Color(0x99000000), child: Icon(CupertinoIcons.xmark, size: 12, color: Colors.white)),
                         ),
                       ),
                     ),
                   ),
-              ]),
-            ),
           ),
-          ),
-          const SizedBox(height: 6),
-          Text(entry.media.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500)),
-        ]),
+        ),
       ),
-      ),
+    );
+  }
+}
+
+/// A title left unfinished: its still, the episode and how much is left.
+class WatchedFace extends StatelessWidget {
+  const WatchedFace(this.entry, {super.key, this.on = false, this.corner});
+  final WatchEntry entry;
+  final bool on;
+  final Widget? corner;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = formatMinutes((entry.duration - entry.position).clamp(0, double.infinity).toDouble());
+    return StillCard(
+      // The episode's own picture, else the title's wide one or its cover (history saved before
+      // 2.9.12 may hold a "data:" placeholder as the episode's picture).
+      art: [entry.episode.poster, Pictures.known(entry.media.url)?.wide, entry.media.poster, entry.media.thumb]
+              .firstWhere(NetImage.usable, orElse: () => '') ??
+          '',
+      fallback: NetImage.usable(entry.media.poster) ? entry.media.poster : entry.media.thumb,
+      title: entry.media.title,
+      note: entry.episode.isMovie ? 'осталось $left' : '${entry.episode.shortLabel} · осталось $left',
+      part: entry.progress,
+      on: on,
+      corner: corner,
     );
   }
 }

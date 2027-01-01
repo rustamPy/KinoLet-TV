@@ -9,6 +9,7 @@ import '../core/pip.dart';
 import '../main.dart' show navKey;
 import 'float_window.dart';
 import 'party_ui.dart' show PartyLoader;
+import 'player_look.dart' show PlayerLook;
 import 'tv_focus.dart';
 import 'widgets.dart' show Orientation2;
 
@@ -276,9 +277,11 @@ class PlayerHostState extends State<PlayerHost> {
                         ? mq
                         : mq.copyWith(size: Size(w, h), padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero, viewInsets: EdgeInsets.zero),
                     child: HeroControllerScope.none(
-                      child: Navigator(
-                        key: _nav,
-                        onGenerateInitialRoutes: (_, _) => [MaterialPageRoute<void>(builder: (_) => page)],
+                      child: PlayerLook(
+                        child: Navigator(
+                          key: _nav,
+                          onGenerateInitialRoutes: (_, _) => [MaterialPageRoute<void>(builder: (_) => page)],
+                        ),
                       ),
                     ),
                   ),

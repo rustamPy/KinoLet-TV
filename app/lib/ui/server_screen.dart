@@ -201,7 +201,7 @@ class _ServerScreenState extends State<ServerScreen> {
         FilledButton(
           onPressed: _busy ? null : _connect,
           style: FilledButton.styleFrom(
-              backgroundColor: AppColors.accent, minimumSize: const Size.fromHeight(48),
+              minimumSize: const Size.fromHeight(48),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
           child: _busy
               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))

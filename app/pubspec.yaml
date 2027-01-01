@@ -114,6 +114,21 @@ flutter:
     - assets/cacert.pem
     # AniNet's own icon, for the import from it.
     - assets/aninet.png
+  # Sofia Sans (SIL Open Font License, assets/fonts/SofiaSans-OFL.txt), as in Kinolet.
+  fonts:
+    - family: Sofia Sans
+      fonts:
+        - asset: assets/fonts/SofiaSans-Regular.ttf
+        - asset: assets/fonts/SofiaSans-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/SofiaSans-ExtraBold.ttf
+          weight: 800
+    - family: Sofia Sans Condensed
+      fonts:
+        - asset: assets/fonts/SofiaSansCondensed-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/SofiaSansCondensed-Black.ttf
+          weight: 900
 
   # To add assets to your application, add an assets section, like this:
   # assets:

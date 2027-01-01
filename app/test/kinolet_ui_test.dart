@@ -1,0 +1,389 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:vzor/core/detail_cache.dart';
+import 'package:vzor/core/library.dart';
+import 'package:vzor/main.dart';
+import 'package:vzor/ui/detail.dart';
+import 'package:vzor/ui/home.dart';
+import 'package:vzor/ui/library_screen.dart';
+import 'package:vzor/ui/player_host.dart';
+import 'package:vzor/ui/player_look.dart' show PlayerLook;
+import 'package:vzor/ui/rail.dart';
+import 'package:vzor/ui/settings_screen.dart';
+import 'package:vzor/ui/theme.dart';
+import 'package:vzor/ui/tv_home.dart';
+import 'package:vzor/ui/tv_keys.dart';
+import 'package:vzor/ui/widgets.dart';
+
+/// Walks the app in Kinolet's design with a remote, on invented titles and with no network.
+/// VZOR_SHOTS=folder writes every screen there; VZOR_ART=folder of pictures NN.webp fills the covers.
+final shots = Platform.environment['VZOR_SHOTS'], art = Platform.environment['VZOR_ART'];
+final _all = GlobalKey();
+late Directory _dir;
+HttpServer? _pictures;
+
+const up = LogicalKeyboardKey.arrowUp, down = LogicalKeyboardKey.arrowDown;
+const left = LogicalKeyboardKey.arrowLeft, right = LogicalKeyboardKey.arrowRight, ok = LogicalKeyboardKey.select;
+
+const _names = [
+  'Долгий меридиан', 'Город тихих часов', 'Призраки верхних улиц', 'Хозяева ринга', 'Зелёный час', 'Бумажный горизонт',
+  'Последний паром на остров Северных ветров', 'Камень и перо', 'Утонувший колокол', 'Оазис девять', 'Берёза и кость', 'Коридор девять', //
+];
+
+class _Paths extends PathProviderPlatform {
+  @override
+  Future<String?> getApplicationSupportPath() async => _dir.path;
+  @override
+  Future<String?> getApplicationDocumentsPath() async => _dir.path;
+  @override
+  Future<String?> getTemporaryPath() async => _dir.path;
+}
+
+/// Only this computer: a test never asks the real site.
+class _Offline extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => super.createHttpClient(context)
+    ..connectionFactory = (uri, _, _) =>
+        uri.host == '127.0.0.1' ? Socket.startConnect(uri.host, uri.port) : throw const SocketException('offline');
+}
+
+String _art(int i) => _pictures == null ? '' : 'http://127.0.0.1:${_pictures!.port}/${'${i % 72}'.padLeft(2, '0')}.webp';
+String _url(int i) => 'https://example.test/$i.html';
+
+Map<String, dynamic> _item(int i) => {
+      'url': _url(i),
+      'title': _names[i % _names.length],
+      'year': i.isEven ? '${2010 + i % 16}' : '1-2 сезон',
+      'poster': _art(i),
+      'genre': 'драма, приключения',
+      'kp': '${5 + i % 5}.${i % 10}',
+      'summary': 'Когда на хребте гаснет последний огонь, старый проводник соглашается на ещё один переход и узнаёт, что тропу всё это время кто-то держал открытой.',
+    };
+
+void _seed() {
+  final now = nowRef();
+  void save(String name, Object v) => File('${_dir.path}/Vzor/$name.json')
+    ..createSync(recursive: true)
+    ..writeAsStringSync(jsonEncode(v));
+  save('home_flutter', {
+    'carousel': [for (var i = 0; i < 5; i++) _item(i)],
+    'latest': [for (var i = 5; i < 20; i++) _item(i)],
+    'rows': {
+      for (final (r, path) in ['/collections/35-populjarnye-filmy/', '/collections/2-populjarnye-serialy/', '/serialy/'].indexed)
+        path: [for (var i = 0; i < 12; i++) _item(20 + r * 12 + i)],
+    },
+  });
+  save('history2', [
+    for (var i = 1; i < 5; i++)
+      {
+        'media': _item(i), 'position': 600.0 * i, 'duration': 5400.0, 'updated': now - i, //
+        'episode': {'season': i.isEven ? 0 : 1, 'number': '$i', 'title': _names[i], 'sources': []},
+      },
+  ]);
+  save('library', {
+    for (var i = 0; i < 9; i++)
+      _url(i): {'media': _item(i), 'status': WatchStatus.values[i % 4].name, 'kind': 'movie', 'added': now - i, 'updated': now - i, 'stars': i},
+  });
+  save('pictures', {
+    'v': 1,
+    'p': {
+      for (var i = 0; i < 5; i++)
+        if (i != 2 && _pictures != null) _url(i): {'w': _art(i), 's': [for (var n = 40; n < 46; n++) [_art(n), _art(n)]]},
+    },
+  });
+  File('${_dir.path}/details.json').writeAsStringSync(jsonEncode({
+    for (var i = 0; i < 5; i++)
+      _url(i): {
+        ..._item(i), 'country': 'Исландия', 'director': 'Ян Берг', 'quality': 'WEB-DL', 'imdb': '7.9', 'age': 16, 'players': [], //
+        'actors': 'Мара Эллисон, Томас Линд, Анук Феррер',
+        'cast': [for (final n in ['Мара Эллисон', 'Томас Линд', 'Анук Феррер']) {'name': n, 'path': '/x/$n/'}],
+        'related': [for (var n = 30; n < 40; n++) _item(n)],
+      },
+  }));
+}
+
+extension on WidgetTester {
+  Future<void> settle([int ms = 900]) async {
+    for (var i = 0; i < ms; i += 100) {
+      await pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  Future<void> open({Size px = const Size(1920, 1080), double dpr = 1.6, bool tv = true}) async {
+    view.physicalSize = px;
+    view.devicePixelRatio = dpr;
+    Orientation2.tv = tv;
+    addTearDown(() {
+      view.reset();
+      Orientation2.tv = false;
+    });
+    await pumpWidget(RepaintBoundary(key: _all, child: const VzorApp()));
+    await settle(3200); // the opening animation too
+  }
+
+  Future<void> remote(List<LogicalKeyboardKey> keys, {int then = 700}) async {
+    for (final k in keys) {
+      await sendKeyEvent(k);
+      await pump(const Duration(milliseconds: 60));
+    }
+    await settle(then);
+  }
+
+  Future<void> back() async {
+    await binding.handlePopRoute();
+    await settle(600);
+  }
+
+  /// Leaves the app and lets its timers run out.
+  Future<void> close() async {
+    await pumpWidget(const SizedBox());
+    for (final x in _ticks) {
+      x.cancel();
+    }
+    _ticks.clear();
+    await pump(const Duration(minutes: 2));
+  }
+
+  Future<void> shot(String name) async {
+    expect(takeException(), isNull, reason: name);
+    if (shots == null) return;
+    // Pictures come and are decoded outside the test's clock.
+    for (var i = 0; i < 4; i++) {
+      await runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+      await settle(300);
+    }
+    await runAsync(() async {
+      final im = await (_all.currentContext!.findRenderObject()! as RenderRepaintBoundary).toImage(pixelRatio: 1.2);
+      final b = await im.toByteData(format: ui.ImageByteFormat.png);
+      File('$shots/$name.png')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(b!.buffer.asUint8List());
+    });
+  }
+}
+
+bool _railHas(WidgetTester t) => t.widget<SideRail>(find.byType(SideRail)).scope.hasFocus;
+
+/// The app's own services tick for as long as it lives; a test has to stop them.
+final _ticks = <Timer>[];
+
+void _walk(String name, Future<void> Function(WidgetTester t) body) => testWidgets(
+      name,
+      (t) => runZoned(
+        () => body(t),
+        zoneSpecification: ZoneSpecification(createPeriodicTimer: (_, parent, zone, every, f) {
+          final x = parent.createPeriodicTimer(zone, every, f);
+          _ticks.add(x);
+          return x;
+        }),
+      ),
+    );
+
+void main() {
+  final binding = TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    HttpOverrides.global = _Offline();
+    _dir = Directory.systemTemp.createTempSync('vzor-ui');
+    PathProviderPlatform.instance = _Paths();
+    SharedPreferences.setMockInitialValues({});
+    for (final c in ['com.llfbandit.app_links/messages', 'vzor/app']) {
+      binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(c), (_) async => null);
+    }
+    if (art != null) {
+      _pictures = await HttpServer.bind('127.0.0.1', 0);
+      _pictures!.listen((r) async {
+        final f = File('$art${r.uri.path}');
+        if (!f.existsSync()) r.response.statusCode = 404;
+        if (f.existsSync()) await r.response.addStream(f.openRead());
+        await r.response.close();
+      });
+    }
+    // The real letters: the test's own are far wider, and every page would be longer.
+    for (final (family, files) in [
+      ('Sofia Sans', ['SofiaSans-Regular', 'SofiaSans-SemiBold', 'SofiaSans-ExtraBold']),
+      ('Sofia Sans Condensed', ['SofiaSansCondensed-Bold', 'SofiaSansCondensed-Black']),
+    ]) {
+      final l = FontLoader(family);
+      for (final f in files) {
+        l.addFont(rootBundle.load('assets/fonts/$f.ttf'));
+      }
+      await l.load();
+    }
+    await (FontLoader('MaterialIcons')..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+    await (FontLoader('packages/cupertino_icons/CupertinoIcons')
+          ..addFont(rootBundle.load('packages/cupertino_icons/assets/CupertinoIcons.ttf')))
+        .load();
+    _seed();
+    await DiskStore.init();
+    await DetailCache.load();
+    KeyNav.init();
+  });
+  setUp(() {
+    WatchHistory.shared.load();
+    Library.shared.load();
+  });
+  tearDownAll(() async {
+    await _pictures?.close(force: true);
+    if (_dir.existsSync()) _dir.deleteSync(recursive: true);
+  });
+
+  _walk('home on a TV: the arrows, OK and Back', (t) async {
+    await t.open();
+    expect(find.byType(TvHome), findsOneWidget);
+    expect(find.text('Главное сегодня'), findsOneWidget);
+    await t.shot('tv-home');
+    await t.remote([right, right]); // the second button, then the next featured title
+    expect(find.text(_names[1]), findsWidgets);
+    // Down: the shelf's first card, its words above.
+    await t.remote([down]);
+    expect(find.text('Главное сегодня'), findsNothing);
+    expect(find.text('1 из 4'), findsOneWidget);
+    await t.shot('tv-continue');
+    await t.remote([down, right, right]);
+    expect(find.text('3 из 15'), findsOneWidget);
+    await t.shot('tv-shelf');
+    // OK opens the title, Back comes back to the same card.
+    await t.remote([ok]);
+    expect(find.byType(DetailScreen), findsOneWidget);
+    await t.back();
+    expect(find.byType(DetailScreen), findsNothing);
+    expect(find.text('3 из 15'), findsOneWidget);
+    // The card after the last one opens the whole section.
+    await t.remote([down, for (var i = 0; i < 20; i++) right, ok]);
+    expect(find.byType(SectionScreen), findsOneWidget);
+    await t.back();
+    // Back goes up to the featured title before anything else.
+    await t.back();
+    expect(find.text('Главное сегодня'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.close();
+  });
+
+  _walk('OK held on a card of "continue watching" offers to take it out', (t) async {
+    await t.open();
+    await t.remote([down]);
+    await t.sendKeyDownEvent(ok);
+    await t.sendKeyRepeatEvent(ok);
+    await t.sendKeyRepeatEvent(ok);
+    await t.sendKeyUpEvent(ok);
+    await t.settle();
+    expect(find.text('Убрать из истории?'), findsOneWidget);
+    expect(find.byType(DetailScreen), findsNothing);
+    await t.close();
+  });
+
+  _walk('the rail opens with Left, every section opens with OK', (t) async {
+    await t.open();
+    await t.remote([left]);
+    expect(_railHas(t), isTrue);
+    await t.shot('tv-rail');
+    await t.remote([right]);
+    expect(_railHas(t), isFalse);
+    // Search: the remote goes into the page; its own keys type into the field.
+    await t.remote([left, down, ok]);
+    expect(_railHas(t), isFalse);
+    expect(find.byType(TvKeys), findsOneWidget);
+    Focus.of(t.element(find.text('Б'))).requestFocus();
+    await t.pump();
+    await t.remote([ok, left, ok]);
+    expect(t.widget<TextField>(find.byType(TextField).first).controller!.text, 'ба');
+    await t.shot('tv-search');
+    await t.remote([left]);
+    expect(_railHas(t), isTrue);
+    await t.remote([down, ok]);
+    expect(find.byType(LibraryScreen), findsOneWidget);
+    await t.shot('tv-library');
+    await t.remote([left], then: 300);
+    for (var i = 0; i < 12 && !_railHas(t); i++) {
+      await t.remote([left], then: 100);
+    }
+    expect(_railHas(t), isTrue);
+    await t.remote([down, down, ok]); // past the downloads, which a Samsung TV does not have
+    expect(find.byType(SettingsScreen), findsOneWidget);
+    await t.remote([down, down]);
+    await t.shot('tv-settings');
+    await t.back();
+    expect(find.byType(TvHome), findsOneWidget);
+    await t.close();
+  });
+
+  _walk('a title on a TV: down the page and back up', (t) async {
+    await t.open();
+    await t.remote([ok]);
+    expect(find.byType(DetailScreen), findsOneWidget);
+    await t.shot('tv-detail');
+    Rect at() => FocusManager.instance.primaryFocus!.rect;
+    final again = at();
+    final ways = <Rect>[];
+    for (var i = 0; i < 8; i++) {
+      final before = FocusManager.instance.primaryFocus;
+      await t.remote([down], then: 400);
+      if (FocusManager.instance.primaryFocus == before) break;
+      ways.add(at());
+    }
+    // Stars, actors, similar titles; the pictures too, when there are any.
+    expect(ways.length, greaterThanOrEqualTo(_pictures == null ? 3 : 4), reason: 'the remote goes down the page');
+    expect(ways.every((r) => r.top > 5 && r.bottom < 670), isTrue, reason: 'the one in hand and its frame stay in sight: $ways');
+    await t.shot('tv-detail-down');
+    for (var i = 0; i < 9; i++) {
+      await t.remote([up], then: 400);
+    }
+    expect(at().top, lessThan(again.top), reason: 'and back up to the buttons');
+    expect(at().top, greaterThan(300), reason: 'with the whole first screen in sight');
+    await t.back();
+    expect(find.byType(DetailScreen), findsNothing);
+    // One with no wide picture: its cover.
+    await t.remote([right, right, right, left, ok]);
+    await t.shot('tv-detail-cover');
+    await t.close();
+  });
+
+  _walk('the player, its sheets too, keeps its own look', (t) async {
+    await t.open(tv: false);
+    late BuildContext page, sheet;
+    PlayerHost.open(Builder(builder: (c) => Scaffold(body: Text('film', key: ValueKey(page = c)))));
+    await t.settle();
+    showModalBottomSheet<void>(context: page, builder: (c) => Text('sheet', key: ValueKey(sheet = c)));
+    await t.settle();
+    const orange = Color(0xFFFF732E);
+    for (final c in [page, sheet]) {
+      expect(Theme.of(c).colorScheme.primary, orange);
+      expect(Theme.of(c).textTheme.bodyMedium!.fontFamily, isNot(contains('Sofia')));
+      expect(PlayerLook.around(c), isTrue);
+    }
+    expect(Theme.of(t.element(find.byType(HomeScreen, skipOffstage: false))).colorScheme.primary, K.amber);
+    PlayerHost.close();
+    await t.close();
+  });
+
+  for (final (name, px, dpr, tv) in [
+    ('android-tv', const Size(1920, 1080), 2.0, true),
+    ('desktop', const Size(2560, 1600), 2.0, false),
+    ('phone', const Size(1170, 2532), 3.0, false),
+  ]) {
+    _walk('$name: home and a title fit', (t) async {
+      await t.open(px: px, dpr: dpr, tv: tv);
+      expect(find.byType(HomeScreen), findsOneWidget);
+      await t.shot('$name-home');
+      if (tv) {
+        await t.remote([ok]);
+      } else {
+        await t.tap(find.text('Смотреть').first);
+        await t.settle();
+      }
+      expect(find.byType(DetailScreen), findsOneWidget);
+      await t.shot('$name-detail');
+      await t.close();
+    });
+  }
+}

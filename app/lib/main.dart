@@ -38,7 +38,9 @@ import 'ui/home.dart';
 import 'core/site_relay.dart';
 import 'ui/library_screen.dart';
 import 'ui/settings_screen.dart';
+import 'ui/rail.dart';
 import 'ui/splash.dart';
+import 'ui/theme.dart';
 import 'core/ai_self_check.dart';
 import 'ui/web_player.dart';
 import 'ui/tv_focus.dart';
@@ -139,45 +141,12 @@ class VzorApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = ColorScheme.fromSeed(seedColor: AppColors.accent, brightness: Brightness.dark).copyWith(
-      primary: AppColors.accent,
-      onPrimary: Colors.white,
-      surface: AppColors.bg,
-      surfaceContainerHighest: AppColors.card,
-    );
     return MaterialApp(
       title: 'Vzor',
       navigatorKey: navKey,
       scaffoldMessengerKey: messengerKey,
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: scheme,
-        // Presses shade white, not in the accent: an orange flash on every button looked odd.
-        splashColor: const Color(0x1AFFFFFF),
-        highlightColor: const Color(0x0FFFFFFF),
-        hoverColor: const Color(0x0AFFFFFF),
-        focusColor: const Color(0x1FFFFFFF),
-        scaffoldBackgroundColor: AppColors.bg,
-        canvasColor: AppColors.bg,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: AppColors.bg,
-          surfaceTintColor: Colors.transparent,
-          centerTitle: false,
-          titleTextStyle: TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: Colors.white),
-        ),
-        navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: const Color(0xF2141416),
-          indicatorColor: Colors.transparent,
-          height: 64,
-          iconTheme: WidgetStateProperty.resolveWith(
-              (s) => IconThemeData(color: s.contains(WidgetState.selected) ? AppColors.accent : AppColors.secondary)),
-          labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
-              fontSize: 11, color: s.contains(WidgetState.selected) ? AppColors.accent : AppColors.secondary)),
-        ),
-        popupMenuTheme: const PopupMenuThemeData(color: AppColors.card),
-        snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
-        useMaterial3: true,
-      ),
+      theme: K.theme(tv: Orientation2.tv),
       // Back is always the app's own (RootScreen's PopScope and the player's guard decide). The
       // nested navigators (each tab's, the player's) said "nothing to go back to" up the tree, so on
       // Android 16 the system took Back itself: it closed the app from the player and mpv brought
@@ -372,6 +341,12 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     return KeyEventResult.handled;
   }
 
+  /// A section opened from the rail on a TV: the rail closes and the remote goes into the page.
+  void _toPage() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        final scope = keys[tab].currentState?.focusNode;
+        if (mounted && scope != null) (tvLanding(scope) ?? scope).requestFocus();
+      });
+
   DateTime? _backAt;
 
   /// Back on the home screen: nothing to go back to, so a second press leaves the app (it did
@@ -394,8 +369,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    // A TV always gets the side rail: the remote reaches it with Left from anywhere.
-    final wide = Orientation2.tv || MediaQuery.sizeOf(context).width >= 800;
+    final wide = wideLayout(context);
     const dest = [
       (CupertinoIcons.house, CupertinoIcons.house_fill, 'Главная'),
       (CupertinoIcons.search, CupertinoIcons.search, 'Поиск'),
@@ -426,7 +400,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
           top: MediaQuery.paddingOf(context).top + 8,
           child: Center(
             child: Material(
-              color: const Color(0xF22C2C2E),
+              color: const Color(0xF21C2130),
               borderRadius: BorderRadius.circular(14),
               elevation: 6,
               child: Container(
@@ -491,7 +465,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
             child: Container(
               constraints: const BoxConstraints(maxWidth: 420),
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: const Color(0xF22C2C2E), borderRadius: BorderRadius.circular(14)),
+              decoration: BoxDecoration(color: const Color(0xF21C2130), borderRadius: BorderRadius.circular(14)),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(out.finished == null ? 'Отправка на «${out.peer}»' : 'Отправлено на «${out.peer}»',
                     style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -547,38 +521,25 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
 
           return wide
               ? Scaffold(
-                  body: Row(children: [
-                    FocusScope(
-                      node: _rail,
-                      onKeyEvent: (_, e) => _edgeKey(e, left: false),
-                      // The remote's place: an orange shade under the item, no white frame.
-                      child: NoFocusRing(
-                      child: Theme(
-                      data: Theme.of(context).copyWith(focusColor: AppColors.accent.withValues(alpha: 0.3)),
-                      child: NavigationRail(
-                      backgroundColor: const Color(0xFF141416),
-                      selectedIndex: shown.indexOf(tab),
-                      onDestinationSelected: (i) => select(shown[i]),
-                      labelType: NavigationRailLabelType.all,
-                      indicatorColor: Colors.transparent,
-                      selectedIconTheme: const IconThemeData(color: AppColors.accent),
-                      selectedLabelTextStyle: const TextStyle(color: AppColors.accent, fontSize: 12),
-                      unselectedLabelTextStyle: const TextStyle(color: AppColors.secondary, fontSize: 12),
-                      destinations: [
-                        for (final i in shown)
-                          NavigationRailDestination(icon: icon(i, false), selectedIcon: icon(i, true), label: Text(dest[i].$3)),
-                      ],
-                    ),
-                    ),
-                    ),
-                    ),
-                    Expanded(
+                  body: Stack(children: [
+                    Positioned.fill(
+                      left: K.rail,
                       child: Focus(
                         canRequestFocus: false,
                         skipTraversal: true,
                         onKeyEvent: (_, e) => _edgeKey(e, left: true),
                         child: body,
                       ),
+                    ),
+                    SideRail(
+                      scope: _rail,
+                      onKey: (_, e) => _edgeKey(e, left: false),
+                      items: [for (final i in shown) (icon: icon(i, i == tab), label: dest[i].$3)],
+                      at: shown.indexOf(tab),
+                      onSelect: (i) {
+                        select(shown[i]);
+                        if (Orientation2.tv) _toPage();
+                      },
                     ),
                   ]),
                 )
@@ -607,11 +568,10 @@ void _whatsNew(BuildContext context, Update u) {
     context: context,
     useSafeArea: true,
     isScrollControlled: true,
-    backgroundColor: const Color(0xFF1C1C1E),
     builder: (context) => SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Что нового в ${u.version}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        Text('Что нового в ${u.version}', style: K.headline.copyWith(fontSize: 26)),
         const SizedBox(height: 12),
         for (final line in u.notes.split('\n').where((l) => l.trim().isNotEmpty))
           Padding(
@@ -625,7 +585,6 @@ void _whatsNew(BuildContext context, Update u) {
         SizedBox(
           width: double.infinity,
           child: FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: AppColors.accent),
             onPressed: () {
               Navigator.pop(context);
               Updater.shared.install();

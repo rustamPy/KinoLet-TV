@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/gestures.dart' show GestureBinding, PointerDownEvent;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart';
 
 import '../core/diag.dart';
@@ -11,26 +12,38 @@ import '../core/models.dart';
 import '../core/posters.dart';
 import '../core/settings.dart';
 import '../core/site.dart';
+import 'art.dart';
 import 'detail.dart';
+import 'player_look.dart' show PlayerLook;
+import 'theme.dart';
 import '../core/tizen.dart';
 
+/// The app's colours by their place; the palette itself is [K].
 class AppColors {
-  static const bg = Color(0xFF0D0D0F);
-  static const card = Color(0xFF212121);
-  static const cardHi = Color(0xFF2C2C2E);
-  static const accent = Color(0xFFFF732E);
-  static const secondary = Color(0x99FFFFFF);
+  static const bg = K.ink;
+  static const card = K.night;
+  static const cardHi = K.slate;
+  static const accent = K.amber;
+  static const secondary = K.muted;
 }
+
+/// Room for the side rail, and for Kinolet's wide pages: computers, tablets, and every TV (the
+/// remote reaches the rail with Left from anywhere).
+bool wideLayout(BuildContext context) => Orientation2.tv || MediaQuery.sizeOf(context).width >= 800;
 
 /// A cover from the site: the sharp version once it is known (switched to without a
 /// blank in between), [fallback] when [url] is missing or fails. No link getting through (the VPN
 /// or the internet gone for a moment) is tried again by itself: the box stayed grey until the
 /// screen was opened anew (25.12).
 class NetImage extends StatefulWidget {
-  const NetImage(this.url, {super.key, this.fallback = '', this.fit = BoxFit.cover});
+  const NetImage(this.url, {super.key, this.fallback = '', this.fit = BoxFit.cover, this.maxPixels, this.quality = FilterQuality.medium});
   final String url;
   final String fallback;
   final BoxFit fit;
+
+  /// Decoded no larger than this, whatever it is shown at.
+  final int? maxPixels;
+  final FilterQuality quality;
 
   /// Only real links: players put a 1×1 "data:" placeholder where a picture is lazy-loaded.
   static bool usable(String? u) => u != null && (u.startsWith('https://') || u.startsWith('http://'));
@@ -92,7 +105,8 @@ class _NetImageState extends State<NetImage> {
     return LayoutBuilder(builder: (context, box) {
       final dpr = MediaQuery.devicePixelRatioOf(context);
       final side = [box.maxWidth, box.maxHeight].where((v) => v.isFinite && v > 0).fold<double>(0, max);
-      final px = side > 0 ? (side * dpr).round() : null;
+      final shown = side > 0 ? (side * dpr).round() : null, most = widget.maxPixels;
+      final px = shown == null || most == null ? shown ?? most : min(shown, most);
       ImageProvider provider(String link) {
         // The site's cookies are for the site alone.
         final headers = SiteClient.shared.imageHeaders;
@@ -112,7 +126,7 @@ class _NetImageState extends State<NetImage> {
               width: double.infinity,
               height: double.infinity,
               gaplessPlayback: true,
-              filterQuality: FilterQuality.medium,
+              filterQuality: widget.quality,
               // Until the first picture is in, the grey box shows under it; when the link changes,
               // the old picture stays (gapless) instead of a blank.
               frameBuilder: (context, child, frame, sync) =>
@@ -150,11 +164,14 @@ class RatingBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = double.tryParse(kp) ?? 0;
     if (r <= 0) return const SizedBox.shrink();
-    final color = r >= 7 ? const Color(0xFF34C759) : (r >= 5 ? const Color(0xFF8E8E93) : const Color(0xFFFF3B30));
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(5)),
-      child: Text(r.toStringAsFixed(1), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
+      padding: const EdgeInsets.fromLTRB(5, 2, 6, 2),
+      decoration: BoxDecoration(color: const Color(0xCC07080C), borderRadius: BorderRadius.circular(6)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(CupertinoIcons.star_fill, size: 10, color: K.amber),
+        const SizedBox(width: 3),
+        Text(r.toStringAsFixed(1), style: K.small.copyWith(fontSize: 12, color: K.gold)),
+      ]),
     );
   }
 }
@@ -233,8 +250,7 @@ class _TapCardState extends State<TapCard> {
 /// The frame around what the remote is on.
 BoxDecoration focusFrame(double radius) => BoxDecoration(
   borderRadius: BorderRadius.circular(radius),
-  border: Border.all(color: Colors.white, width: 3),
-  boxShadow: const [BoxShadow(color: Color(0x88FF7A1A), blurRadius: 12)],
+  border: Border.all(color: K.amber, width: 2.5),
 );
 
 /// Poster with rating badge, title and a second line, like the iOS app.
@@ -305,50 +321,57 @@ class PosterCard extends StatelessWidget {
   final Widget? badge;
 
   @override
+  Widget build(BuildContext context) => TapCard(
+        onTap: () => openMedia(context, item),
+        onLongPress: onLongPress,
+        builder: (context, focused) => AspectRatio(
+          aspectRatio: 2 / 3,
+          child: PosterFace(item, on: focused, subtitle: subtitle, progress: progress, badge: badge, viewings: viewings),
+        ),
+      );
+}
+
+/// A cover with its title set on it, as on Kinolet's cards (upright here: the site has only such).
+class PosterFace extends StatelessWidget {
+  const PosterFace(this.item, {super.key, this.on = false, this.subtitle, this.progress, this.badge, this.viewings = 0});
+  final MediaItem item;
+  final bool on;
+  final int viewings;
+  final String? subtitle;
+  final double? progress;
+  final Widget? badge;
+
+  @override
   Widget build(BuildContext context) {
     final sub = subtitle ?? (item.info.isNotEmpty ? item.info : item.year);
-    return TapCard(
-      onTap: () => openMedia(context, item),
-      onLongPress: onLongPress,
-      builder: (context, focused) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AspectRatio(
-            aspectRatio: 2 / 3,
-            child: Container(
-              foregroundDecoration: focused ? focusFrame(10) : null,
-              child: ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: Stack(fit: StackFit.expand, children: [
-                NetImage(item.poster, fallback: item.thumb),
-                Positioned(left: 6, top: 6, child: RatingBadge(item.kp)),
-                if (badge != null) Positioned(right: 6, top: 6, child: badge!),
-                Positioned(right: 6, bottom: 8, child: ViewingsBadge(viewings)),
-                if (progress != null)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: LinearProgressIndicator(
-                      value: progress,
-                      minHeight: 4,
-                      backgroundColor: Colors.black54,
-                      color: AppColors.accent,
-                    ),
-                  ),
-              ]),
-              ),
-            ),
+    return Lit(
+      on: on,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Stack(fit: StackFit.expand, children: [
+          NetImage(item.poster, fallback: item.thumb),
+          cardShade,
+          Positioned(left: 7, top: 7, child: RatingBadge(item.kp)),
+          Positioned(
+            right: 7,
+            top: 7,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.end, spacing: 6, children: [?badge, ViewingsBadge(viewings)]),
           ),
-          const SizedBox(height: 6),
-          Text(item.title,
-              maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, height: 1.2)),
-          if (sub.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.secondary, fontSize: 11)),
-            ),
-        ],
+          Positioned(
+            left: 10,
+            right: 10,
+            bottom: progress == null ? 10 : 18,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              Text(item.title, maxLines: 3, overflow: TextOverflow.ellipsis, style: K.card.copyWith(fontSize: 18)),
+              if (sub.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: K.small.copyWith(fontSize: 12)),
+                ),
+            ]),
+          ),
+          if (progress != null) Positioned(left: 10, right: 10, bottom: 8, child: Progress(progress!)),
+        ]),
       ),
     );
   }
@@ -363,14 +386,14 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+          Expanded(child: Text(title, style: K.shelf.copyWith(fontSize: 20))),
           if (onAll != null)
             TapCard(
               onTap: onAll!,
               builder: (_, focused) => Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: focused ? focusFrame(6) : null,
-                child: const Text('Все', style: TextStyle(color: AppColors.accent, fontSize: 15)),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(color: focused ? K.amber : null, borderRadius: BorderRadius.circular(8)),
+                child: Text('Все', style: K.label.copyWith(color: focused ? K.ink : K.amber)),
               ),
             ),
         ]),
@@ -410,14 +433,14 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
 
 /// Horizontal shelf of posters.
 class PosterRow extends StatelessWidget {
-  const PosterRow({super.key, required this.items, this.loading = false, this.width = 118});
+  const PosterRow({super.key, required this.items, this.loading = false, this.width});
   final List<MediaItem> items;
   final bool loading;
-  final double width;
+  final double? width;
 
   @override
   Widget build(BuildContext context) {
-    final h = width * 1.5 + 52;
+    final width = this.width ?? (wideLayout(context) ? 150 : 118), h = width * 1.5;
     if (items.isEmpty && loading) {
       return SizedBox(
         height: h,
@@ -434,6 +457,7 @@ class PosterRow extends StatelessWidget {
       height: h,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        clipBehavior: Clip.none, // the frame of the card in hand stands off it
         padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: items.length,
         separatorBuilder: (_, _) => const SizedBox(width: 12),
@@ -444,10 +468,10 @@ class PosterRow extends StatelessWidget {
 }
 
 SliverGridDelegate posterGrid() => const SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: 140,
-      mainAxisSpacing: 18,
-      crossAxisSpacing: 12,
-      childAspectRatio: 0.5,
+      maxCrossAxisExtent: 168,
+      mainAxisSpacing: 16,
+      crossAxisSpacing: 14,
+      childAspectRatio: 2 / 3,
     );
 
 class ErrorView extends StatelessWidget {
@@ -483,7 +507,7 @@ class EmptyView extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(icon, size: 52, color: AppColors.secondary),
             const SizedBox(height: 14),
-            Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            Text(title, textAlign: TextAlign.center, style: K.headline.copyWith(fontSize: 28)),
             if (text != null) ...[
               const SizedBox(height: 8),
               Text(text!, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.secondary, fontSize: 14)),
@@ -550,7 +574,7 @@ class _PagedGridState extends State<PagedGrid> {
           sliver: items.isEmpty
               ? SliverGrid(
                   gridDelegate: posterGrid(),
-                  delegate: SliverChildBuilderDelegate((c, i) => const Shimmer(width: 140, height: 210), childCount: 12),
+                  delegate: SliverChildBuilderDelegate((c, i) => const Shimmer(width: 168, height: 252), childCount: 12),
                 )
               : SliverGrid(
                   gridDelegate: posterGrid(),
@@ -712,12 +736,14 @@ class FocusRing extends StatefulWidget {
 class _FocusRingState extends State<FocusRing> {
   Rect? _rect;
   double _radius = 8;
+  bool _player = false;
   bool _alive = true;
 
   @override
   void initState() {
     super.initState();
     FocusManager.instance.addListener(_measure);
+    FocusManager.instance.addListener(_makeRoom);
     FocusManager.instance.addHighlightModeListener(_mode);
     // Measured again after every frame drawn anyway (the focused row moves as its list scrolls),
     // without asking for frames of its own.
@@ -731,11 +757,55 @@ class _FocusRingState extends State<FocusRing> {
   void dispose() {
     _alive = false;
     FocusManager.instance.removeListener(_measure);
+    FocusManager.instance.removeListener(_makeRoom);
     FocusManager.instance.removeHighlightModeListener(_mode);
     super.dispose();
   }
 
+  /// On a TV a filled button lights up whole under the remote (K.theme): no frame around that.
+  static bool _lights(BuildContext c) {
+    if (!Orientation2.tv || PlayerLook.around(c)) return false;
+    var button = false;
+    c.visitAncestorElements((e) {
+      button = e.widget is FilledButton;
+      return !button && e.widget is! Scaffold;
+    });
+    return button;
+  }
+
   void _mode(FocusHighlightMode _) => _measure();
+
+  /// Flutter brings the one in hand just to the edge of the screen, where its frame is cut off: on a
+  /// TV some room is left around it. Going back to what the page starts with shows its very start.
+  void _makeRoom() {
+    final n = FocusManager.instance.primaryFocus, c = n?.context;
+    if (!Orientation2.tv || c == null || !c.mounted || n is FocusScopeNode || PlayerLook.around(c)) return;
+    if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) return;
+    final box = c.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return;
+    final done = <Axis>{};
+    RenderAbstractViewport? view; // one for every scrollable, from the inside out
+    for (var s = Scrollable.maybeOf(c); s != null; s = Scrollable.maybeOf(s.context)) {
+      final p = s.position;
+      view = RenderAbstractViewport.maybeOf(view == null ? box : view.parent);
+      // One that is already moving by itself (the player's bar) is left alone.
+      if (view == null) return;
+      if (!done.add(p.axis) || !p.hasContentDimensions || p.isScrollingNotifier.value) continue;
+      final room = (Offset.zero & box.size).inflate(28);
+      final least = view.getOffsetToReveal(box, 1, rect: room, axis: p.axis).offset;
+      final most = view.getOffsetToReveal(box, 0, rect: room, axis: p.axis).offset;
+      if (least > most) continue; // larger than the screen
+      final to = p.axis == Axis.vertical && least <= 0
+          ? 0.0
+          : p.pixels < least
+              ? least
+              : p.pixels > most
+                  ? most
+                  : p.pixels;
+      final at = to.clamp(p.minScrollExtent, p.maxScrollExtent);
+      if ((at - p.pixels).abs() > .5) p.jumpTo(at);
+    }
+  }
 
   void _measure() {
     if (!_alive || !mounted) return;
@@ -745,7 +815,7 @@ class _FocusRingState extends State<FocusRing> {
     if (FocusManager.instance.highlightMode == FocusHighlightMode.traditional && c != null && c.mounted && n is! FocusScopeNode) {
       final screen = MediaQuery.sizeOf(context);
       final box = c.findRenderObject();
-      final framedItself = c.findAncestorStateOfType<_TapCardState>() != null || c.findAncestorWidgetOfExactType<NoFocusRing>() != null;
+      final framedItself = c.findAncestorStateOfType<_TapCardState>() != null || c.findAncestorWidgetOfExactType<NoFocusRing>() != null || _lights(c);
       // Only on the screen in front: a control of the page under it (the "Моё" list under a film's
       // page) kept the focus and its frame hung over the new page (20.12).
       final behind = ModalRoute.of(c)?.isCurrent == false;
@@ -758,6 +828,7 @@ class _FocusRingState extends State<FocusRing> {
     if (r != _rect && mounted) {
       setState(() {
         _rect = r;
+        _player = r != null && PlayerLook.around(c!);
         _radius = r == null ? 8 : min(12, r.shortestSide / 2);
       });
     }
@@ -774,8 +845,8 @@ class _FocusRingState extends State<FocusRing> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(_radius),
-              border: Border.all(color: Colors.white, width: 2.5),
-              boxShadow: const [BoxShadow(color: Color(0x66FF7A1A), blurRadius: 10)],
+              border: Border.all(color: _player ? Colors.white : K.amber, width: 2.5),
+              boxShadow: _player ? const [BoxShadow(color: Color(0x66FF7A1A), blurRadius: 10)] : null,
             ),
           ),
         ),

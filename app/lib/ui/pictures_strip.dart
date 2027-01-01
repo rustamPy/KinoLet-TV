@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../core/pictures.dart';
 import '../core/site.dart';
+import 'art.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 ImageProvider _net(String url) => NetworkImage(url, headers: url.startsWith(SiteClient.base) ? SiteClient.shared.imageHeaders : const {});
@@ -80,9 +82,9 @@ class _PicturesStripState extends State<PicturesStrip> {
     final shown = [for (final s in widget.shots) if (_shape.containsKey(s.thumb)) s];
     if (shown.isEmpty) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Padding(
-        padding: EdgeInsets.fromLTRB(16, 0, 16, 10),
-        child: Text('Кадры и постеры', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+        child: Text('Кадры и постеры', style: K.shelf.copyWith(fontSize: 20)),
       ),
       SizedBox(
         height: _height,
@@ -91,6 +93,7 @@ class _PicturesStripState extends State<PicturesStrip> {
           child: ListView.separated(
             controller: _scroll,
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: shown.length,
             separatorBuilder: (_, _) => const SizedBox(width: 10),
@@ -102,8 +105,8 @@ class _PicturesStripState extends State<PicturesStrip> {
                   pageBuilder: (_, _, _) => PicturesView(shown, i),
                   transitionsBuilder: (_, a, _, child) => FadeTransition(opacity: a, child: child),
                 )),
-                builder: (_, focused) => Container(
-                  foregroundDecoration: focused ? focusFrame(10) : null,
+                builder: (_, focused) => Lit(
+                  on: focused,
                   child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image(image: _thumb(shown[i].thumb), fit: BoxFit.cover)),
                 ),
               ),

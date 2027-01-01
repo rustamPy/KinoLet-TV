@@ -102,7 +102,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           Padding(padding: const EdgeInsets.only(top: 8), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
         const SizedBox(height: 16),
         FilledButton.icon(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.accent, minimumSize: const Size.fromHeight(50)),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: sending ? null : _send,
           icon: sending
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))

@@ -42,7 +42,8 @@ import '../core/progressive.dart';
 import 'avatar.dart';
 import 'cast_ui.dart';
 import 'tv_bar.dart';
-import 'widgets.dart';
+import 'player_look.dart';
+import 'widgets.dart' hide AppColors;
 import '../core/tizen.dart';
 import 'film_view.dart';
 
@@ -3922,12 +3923,41 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// went from under it while one was being aimed at.
   bool _atButtons = false;
   void _hovered(PointerHoverEvent e) {
-    final at = e.position.dy < 130 || e.position.dy > MediaQuery.sizeOf(context).height - 110;
+    final at = e.position.dy < 130 || e.position.dy > MediaQuery.sizeOf(context).height - (_deskBarOn ? DeskBar.height : 110);
     if (at != _atButtons) setState(() => _atButtons = at);
   }
 
+  /// The Samsung TV's bar under the picture on a computer too, clicked with a mouse. Not in the small
+  /// floating window, where it does not fit.
+  bool get _deskBarOn => FloatWindow.supported && !FloatWindow.on.value && MediaQuery.sizeOf(context).height >= 290;
+
+  Widget _deskBar() => StreamBuilder<bool>(
+        stream: player.stream.playing,
+        builder: (_, _) => StreamBuilder<Duration>(
+          stream: player.stream.position,
+          builder: (_, _) {
+            final s = player.state;
+            return DeskBar(
+              position: s.position,
+              duration: s.duration,
+              buffered: s.buffer,
+              playing: s.playing,
+              onPlay: player.playOrPause,
+              onSeek: player.seek,
+              buttons: _tvButtons,
+              more: [
+                const MaterialDesktopVolumeButton(),
+                MaterialDesktopCustomButton(icon: const Icon(CupertinoIcons.rectangle_on_rectangle), onPressed: FloatWindow.toggle),
+                const MaterialDesktopFullscreenButton(),
+              ],
+            );
+          },
+        ),
+      );
+
   List<Widget> _topBar() {
     final o = current;
+    final desk = _deskBarOn;
     // Portrait phone: no room for everything, so smaller buttons and the episode arrows go
     // (episodes are still in the player menu).
     final narrow = MediaQuery.sizeOf(context).width < 560;
@@ -3948,23 +3978,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Text(widget.media.title,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.white, fontSize: desk ? 24 : null, fontWeight: desk ? FontWeight.w700 : FontWeight.bold)),
           ListenableBuilder(
             listenable: _shown,
             builder: (_, _) {
               final o = current;
               return Text([if (!episode.isMovie) episode.longLabel, if (o != null) o.offline ? 'офлайн' : o.label].join(' · '),
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 12));
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white70, fontSize: desk ? 15 : 12));
             },
           ),
         ]),
       ),
-      if (index > 0 && !narrow)
+      // In the bar below on a computer.
+      if (index > 0 && !narrow && !desk)
         IconButton(style: dense, 
             tooltip: 'Предыдущая серия',
             icon: const Icon(CupertinoIcons.backward_end_fill, color: Colors.white),
             onPressed: () => _go(index - 1)),
-      if (index + 1 < widget.episodes.length && !narrow)
+      if (index + 1 < widget.episodes.length && !narrow && !desk)
         IconButton(style: dense, 
             tooltip: 'Следующая серия',
             icon: const Icon(CupertinoIcons.forward_end_fill, color: Colors.white),
@@ -4047,7 +4080,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           },
           icon: const Icon(CupertinoIcons.device_phone_landscape, color: Colors.white),
         ),
-      if (narrow)
+      if (narrow || desk)
         IconButton(
           style: dense,
           tooltip: 'Плеер, качество, серии',
@@ -4077,6 +4110,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     if (PlayerHost.miniOf(context)) return _mini();
     final top = _topBar();
+    final desk = _deskBarOn;
     // The page fills the screen itself (not the library's full screen, the only one it keeps clear
     // of the notch and the home bar): the buttons and the seek bar went under them on iPhone.
     final safe = MediaQuery.paddingOf(context);
@@ -4108,9 +4142,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // Off: any two-finger touch or drag over the picture took 5% a step, down to silence, with
       // nothing on the screen (23.12). The volume button, its slider and the arrow keys remain.
       modifyVolumeOnScroll: false,
-      topButtonBar: top,
+      // The library gives both bars one height: the top one keeps its own at the top of it.
+      topButtonBar: desk ? [Expanded(child: Align(alignment: Alignment.topCenter, child: SizedBox(height: 56, child: Row(children: top))))] : top,
+      buttonBarHeight: desk ? DeskBar.height : 56,
+      displaySeekBar: !desk,
+      bottomButtonBarMargin: desk ? EdgeInsets.zero : const EdgeInsets.symmetric(horizontal: 16),
       // The usual bar with picture in picture next to full screen.
-      bottomButtonBar: [
+      bottomButtonBar: desk ? [Expanded(child: _deskBar())] : [
         const MaterialDesktopSkipPreviousButton(),
         const MaterialDesktopPlayOrPauseButton(),
         const MaterialDesktopSkipNextButton(),
@@ -4221,7 +4259,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
               ),
             Positioned(
               left: 16 + safe.left,
-              bottom: 90 + safe.bottom,
+              bottom: (desk ? DeskBar.height : 90) + safe.bottom,
               child: IgnorePointer(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   for (final n in _notices)
@@ -4238,7 +4276,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             Positioned(
               left: 16 + safe.left,
               right: 16 + safe.right,
-              bottom: 118 + safe.bottom,
+              bottom: (desk ? DeskBar.height + 28 : 118) + safe.bottom,
               child: IgnorePointer(
                 child: ListenableBuilder(
                   listenable: Listenable.merge([Recognizer.shared, SoundtrackPlayer.shared]),
@@ -4267,7 +4305,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (_intro != null)
               Positioned(
                 right: 24,
-                bottom: 96 + safe.bottom,
+                bottom: (desk ? DeskBar.height : 96) + safe.bottom,
                 child: FilledButton.icon(
                   style: FilledButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: 0.92), foregroundColor: Colors.black),
                   onPressed: () => _skipIntro(_intro!),
@@ -4278,7 +4316,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
             if (_rating)
               Positioned(
                 right: 16 + safe.right,
-                bottom: 96 + safe.bottom,
+                bottom: (desk ? DeskBar.height : 96) + safe.bottom,
                 width: min(360, MediaQuery.sizeOf(context).width - 32),
                 child: _rateCard(),
               ),

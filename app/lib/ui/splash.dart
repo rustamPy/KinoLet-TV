@@ -93,6 +93,42 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   }
 }
 
+/// The Vzor mark alone (brand/vzor-mark.svg).
+class VzorMark extends StatelessWidget {
+  const VzorMark({super.key, this.size = 40});
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(size: Size.square(size), painter: const _MarkPainter());
+}
+
+class _MarkPainter extends CustomPainter {
+  const _MarkPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // The mark with its round edges fills 300..856 by 202..822 of the logo's units.
+    final k = size.height / 620;
+    canvas.translate((size.width - 556 * k) / 2, 0);
+    canvas.scale(k);
+    canvas.translate(-300, -202);
+    final paint = Paint()
+      ..shader = ui.Gradient.linear(
+          const Offset(272, 174), const Offset(884, 850), const [_LogoPainter._from, _LogoPainter._to]);
+    canvas.drawPath(_LogoPainter._mark, paint);
+    canvas.drawPath(
+      _LogoPainter._mark,
+      paint
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 56
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) => false;
+}
+
 /// The logo of brand/vzor-logo.svg in its own units: the mark (a play triangle with a smaller
 /// triangle cut out of its top edge, here drawn too so it can break off) and "zor" in strokes.
 class _LogoPainter extends CustomPainter {

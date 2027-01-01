@@ -1,7 +1,7 @@
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
-import 'widgets.dart';
+import 'player_look.dart';
 
 /// How far one press of an arrow jumps: a few presses in a row (or the arrow held) go further each.
 int tvStep(int inARow) => switch (inARow) {
@@ -94,19 +94,34 @@ class _Choice extends StatefulWidget {
 }
 
 class _ChoiceState extends State<_Choice> {
-  bool _here = false;
+  bool _here = false, _byMouse = false;
+  final _node = FocusNode();
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: InkWell(
+        focusNode: _node,
         autofocus: widget.autofocus,
         focusColor: Colors.transparent,
+        hoverColor: Colors.transparent,
+        // A computer's pointer picks as the remote does.
+        onHover: (on) {
+          _byMouse = on;
+          if (on) _node.requestFocus();
+        },
         borderRadius: BorderRadius.circular(16),
         onFocusChange: (on) {
           setState(() => _here = on);
-          if (on) Scrollable.ensureVisible(context, alignment: .5, duration: const Duration(milliseconds: 150));
+          // Not under the pointer: the list would run away from it.
+          if (on && !_byMouse) Scrollable.ensureVisible(context, alignment: .5, duration: const Duration(milliseconds: 150));
         },
         onTap: widget.pick,
         child: Ink(
@@ -235,15 +250,178 @@ class TvBar extends StatelessWidget {
   }
 }
 
-Widget _button(TvBarButton b, bool on) => Container(
+/// The same bar on a computer, for a mouse: the line is dragged, the buttons are clicked and light up
+/// under the pointer. [more] (the volume, full screen) stands at the right end.
+class DeskBar extends StatefulWidget {
+  const DeskBar({
+    super.key,
+    required this.position,
+    required this.duration,
+    this.buffered = Duration.zero,
+    required this.playing,
+    required this.onPlay,
+    required this.onSeek,
+    required this.buttons,
+    this.more = const [],
+  });
+  final Duration position, duration, buffered;
+  final bool playing;
+  final VoidCallback onPlay;
+  final Future<void> Function(Duration to) onSeek;
+  final List<TvBarButton> buttons;
+  final List<Widget> more;
+
+  static const height = 132.0;
+
+  @override
+  State<DeskBar> createState() => _DeskBarState();
+}
+
+class _DeskBarState extends State<DeskBar> {
+  /// Where the line is being dragged to, and until the film is there.
+  Duration? _target;
+  bool _over = false;
+
+  void _drag(double x, double width) {
+    if (widget.duration <= Duration.zero || width <= 0) return;
+    setState(() => _target = widget.duration * (x / width).clamp(0.0, 1.0));
+  }
+
+  Future<void> _drop() async {
+    final to = _target;
+    if (to == null) return;
+    await widget.onSeek(to);
+    // The film still tells its old place for a moment: the line would jump back and forth.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (mounted && _target == to) setState(() => _target = null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final at = _target ?? widget.position, all = widget.duration;
+    double part(Duration d) => all > Duration.zero ? (d.inMilliseconds / all.inMilliseconds).clamp(0.0, 1.0) : 0;
+    return Container(
+      height: DeskBar.height,
+      padding: const EdgeInsets.fromLTRB(28, 0, 20, 12),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xB3000000)]),
+      ),
+      child: Column(mainAxisAlignment: MainAxisAlignment.end, children: [
+        Row(children: [
+          MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.onPlay,
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: Icon(widget.playing ? CupertinoIcons.pause_fill : CupertinoIcons.play_fill, color: Colors.white, size: 20),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          SizedBox(width: 66, child: Text(TvBar.time(at), style: const TextStyle(color: Colors.white, fontSize: 16))),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (_, box) => MouseRegion(
+                cursor: SystemMouseCursors.click,
+                onEnter: (_) => setState(() => _over = true),
+                onExit: (_) => setState(() => _over = false),
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapDown: (e) => _drag(e.localPosition.dx, box.maxWidth),
+                  onTapUp: (_) => _drop(),
+                  onHorizontalDragStart: (e) => _drag(e.localPosition.dx, box.maxWidth),
+                  onHorizontalDragUpdate: (e) => _drag(e.localPosition.dx, box.maxWidth),
+                  onHorizontalDragEnd: (_) => _drop(),
+                  child: SizedBox(
+                    height: 32,
+                    width: double.infinity,
+                    child: CustomPaint(
+                      painter: _Line(part(at), part(widget.buffered), _target == null ? null : part(widget.position), _over || _target != null),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 82,
+            child: Text('−${TvBar.time(all - at)}',
+                textAlign: TextAlign.right, style: const TextStyle(color: Colors.white70, fontSize: 16)),
+          ),
+          const SizedBox(width: 8),
+        ]),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 48,
+          child: Row(children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (_, box) => FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(children: [
+                    // A narrow window: the signs alone, rather than words too small to read.
+                    for (final b in widget.buttons) _DeskButton(b, words: box.maxWidth > widget.buttons.length * 80),
+                  ]),
+                ),
+              ),
+            ),
+            ...widget.more,
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+class _DeskButton extends StatefulWidget {
+  const _DeskButton(this.button, {required this.words});
+  final TvBarButton button;
+  final bool words;
+
+  @override
+  State<_DeskButton> createState() => _DeskButtonState();
+}
+
+class _DeskButtonState extends State<_DeskButton> {
+  bool _over = false;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: widget.words ? '' : widget.button.label,
+        child: Semantics(
+          button: true,
+          label: widget.button.label,
+          excludeSemantics: true,
+          onTap: widget.button.press,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            onEnter: (_) => setState(() => _over = true),
+            onExit: (_) => setState(() => _over = false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: widget.button.press,
+              child: _button(widget.button, _over, words: widget.words),
+            ),
+          ),
+        ),
+      );
+}
+
+Widget _button(TvBarButton b, bool on, {bool words = true}) => Container(
       margin: const EdgeInsets.only(right: 10),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
       decoration: BoxDecoration(color: on ? Colors.white : Colors.white12, borderRadius: BorderRadius.circular(22)),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(b.icon, size: 18, color: on ? Colors.black : Colors.white),
-        const SizedBox(width: 8),
-        Text(b.label,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? Colors.black : Colors.white)),
+        if (words) ...[
+          const SizedBox(width: 8),
+          Text(b.label,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on ? Colors.black : Colors.white)),
+        ],
       ]),
     );
 

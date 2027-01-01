@@ -69,4 +69,77 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Здесь нет субтитров'), findsOneWidget);
   });
+
+  group('on a computer', () {
+    Future<List<String>> bar(WidgetTester t, {double width = 1000}) async {
+      final did = <String>[];
+      t.view.physicalSize = Size(width, 625);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(MaterialApp(
+        home: Align(
+          alignment: Alignment.bottomCenter,
+          child: DeskBar(
+            position: const Duration(minutes: 10),
+            duration: const Duration(minutes: 100),
+            playing: true,
+            onPlay: () => did.add('play'),
+            onSeek: (to) async => did.add('${to.inMinutes}'),
+            buttons: [
+              for (final l in ['Пауза', 'С начала', 'Предыдущая', 'Следующая', 'Плеер', 'Озвучка', 'Качество', 'Субтитры'])
+                TvBarButton(CupertinoIcons.play_fill, l, () => did.add(l)),
+            ],
+            more: const [SizedBox(width: 140)],
+          ),
+        ),
+      ));
+      return did;
+    }
+
+    final line = find.byWidgetPredicate((w) => w is CustomPaint && w.painter != null && '${w.painter.runtimeType}' == '_Line');
+
+    testWidgets('a click on the line and a drag jump once each, the buttons work', (t) async {
+      final did = await bar(t, width: 1200);
+      final r = t.getRect(line);
+      await t.tapAt(r.center);
+      await t.pump(const Duration(seconds: 1));
+      expect(did, ['50']);
+      final g = await t.startGesture(r.center);
+      await g.moveTo(Offset(r.left + r.width * .7, r.center.dy));
+      await g.moveTo(Offset(r.left + r.width * .8, r.center.dy));
+      await t.pump();
+      expect(did, ['50'], reason: 'the film waits for the button to be let go');
+      expect(find.text('1:20:00'), findsOneWidget);
+      await g.up();
+      await t.pump(const Duration(seconds: 1));
+      expect(did, ['50', '80']);
+      await t.tap(find.text('Озвучка'));
+      expect(did.last, 'Озвучка');
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('a narrow window shows the signs alone', (t) async {
+      await bar(t, width: 400);
+      expect(find.text('Озвучка'), findsNothing);
+      expect(find.byTooltip('Озвучка'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('the pointer picks in the choice window', (t) async {
+      final picked = <String>[];
+      late BuildContext at;
+      await t.pumpWidget(MaterialApp(home: Builder(builder: (c) {
+        at = c;
+        return const SizedBox();
+      })));
+      showTvPicker(at, title: 'Качество', none: '', choices: [
+        for (final q in ['1080p', '720p']) (label: q, on: q == '1080p', pick: () => picked.add(q)),
+      ]);
+      await t.pumpAndSettle();
+      await t.tap(find.text('720p'));
+      await t.pumpAndSettle();
+      expect(picked, ['720p']);
+      expect(find.text('Качество'), findsNothing);
+    });
+  });
 }

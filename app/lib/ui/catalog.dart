@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import '../core/search.dart';
 import 'ai_screen.dart';
+import 'theme.dart';
+import 'tv_keys.dart';
 import 'widgets.dart';
 
 class CatalogList extends StatelessWidget {
@@ -19,7 +21,7 @@ class CatalogList extends StatelessWidget {
           for (final g in catalogGroups) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
-              child: Text(g.$1, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              child: Text(g.$1, style: K.shelf),
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -27,8 +29,6 @@ class CatalogList extends StatelessWidget {
                 for (final c in g.$2)
                   ActionChip(
                     label: Text(c.name),
-                    backgroundColor: AppColors.card,
-                    side: BorderSide.none,
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                       builder: (_) => SectionScreen(title: c.name, path: c.path),
                     )),
@@ -69,50 +69,95 @@ class _SearchScreenState extends State<SearchScreen> {
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          controller: controller,
-          autofocus: false,
-          textInputAction: TextInputAction.search,
-          decoration: InputDecoration(
-            hintText: 'Фильм, сериал, аниме…',
-            prefixIcon: const Icon(CupertinoIcons.search, size: 20),
-            filled: true,
-            fillColor: AppColors.card,
-            isDense: true,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
-            suffixIconConstraints: const BoxConstraints(minHeight: 40),
-            suffixIcon: Row(mainAxisSize: MainAxisSize.min, children: [
-              if (query.isNotEmpty)
-                IconButton(icon: const Icon(CupertinoIcons.xmark_circle_fill, size: 18), onPressed: () { controller.clear(); setState(() => query = ''); }),
-              TextButton(
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.accent,
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-                ),
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AiScreen(text: controller.text.trim()))),
-                child: Text(MediaQuery.sizeOf(context).width < 600 ? 'ИИ' : 'Спросить ИИ'),
-              ),
-            ]),
-          ),
-          style: const TextStyle(fontSize: 16),
-          onChanged: _changed,
-          onSubmitted: (v) => setState(() => query = v.trim()),
+  /// The TV's own keys: into the same field, searched for the same way.
+  void _keys(String text) {
+    controller.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    if (text.trim().isEmpty) {
+      debounce?.cancel();
+      setState(() => query = '');
+    } else {
+      _changed(text);
+    }
+  }
+
+  void _askAi() => Navigator.of(context).push(MaterialPageRoute(builder: (_) => AiScreen(text: controller.text.trim())));
+
+  Widget _field({required Widget? suffix}) => TextField(
+        controller: controller,
+        autofocus: false,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Фильм, сериал, аниме…',
+          hintStyle: K.card.copyWith(fontSize: 22, height: 1.2, color: K.faint),
+          prefixIcon: const Icon(CupertinoIcons.search, size: 20, color: K.amber),
+          prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+          contentPadding: const EdgeInsets.symmetric(vertical: 9),
+          isDense: true,
+          // A line of light under the words, as in Kinolet.
+          enabledBorder: const UnderlineInputBorder(borderSide: BorderSide(color: K.amber, width: 2)),
+          focusedBorder: const UnderlineInputBorder(borderSide: BorderSide(color: K.amber, width: 2)),
+          suffixIconConstraints: const BoxConstraints(minHeight: 40),
+          suffixIcon: suffix,
         ),
-      ),
-      body: Column(children: [
+        style: K.card.copyWith(fontSize: 22, height: 1.2),
+        onChanged: _changed,
+        onSubmitted: (v) => setState(() => query = v.trim()),
+      );
+
+  Widget _results() => Column(children: [
         _kinds(),
         Expanded(
           child: query.isEmpty
               ? const CatalogList()
               : _SmartResults(key: ValueKey('$query|${kind.name}'), query: query, kind: kind),
         ),
-      ]),
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    if (Orientation2.tv) {
+      return Scaffold(
+        body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: 310,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(K.pad, 32, 0, 16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                _field(suffix: null),
+                const SizedBox(height: 18),
+                Expanded(
+                  child: TvKeys(
+                    onType: (c) => _keys(controller.text + c),
+                    onDelete: () => _keys(controller.text.characters.skipLast(1).toString()),
+                    onClear: () => _keys(''),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextButton.icon(onPressed: _askAi, icon: const Icon(CupertinoIcons.sparkles, size: 18), label: const Text('Спросить ИИ')),
+              ]),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(child: Padding(padding: const EdgeInsets.only(top: 32), child: _results())),
+        ]),
+      );
+    }
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 64,
+        title: _field(
+          suffix: Row(mainAxisSize: MainAxisSize.min, children: [
+            if (query.isNotEmpty)
+              IconButton(icon: const Icon(CupertinoIcons.xmark_circle_fill, size: 18), onPressed: () { controller.clear(); setState(() => query = ''); }),
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(0, 36), padding: const EdgeInsets.symmetric(horizontal: 12)),
+              onPressed: _askAi,
+              child: Text(MediaQuery.sizeOf(context).width < 600 ? 'ИИ' : 'Спросить ИИ'),
+            ),
+          ]),
+        ),
+      ),
+      body: _results(),
     );
   }
 
@@ -132,10 +177,6 @@ class _SearchScreenState extends State<SearchScreen> {
               child: ChoiceChip(
                 label: Text(k.title),
                 selected: k == shown,
-                showCheckmark: false,
-                selectedColor: AppColors.accent,
-                backgroundColor: AppColors.card,
-                side: BorderSide.none,
                 onSelected: (_) {
                   if (typed != null && k != typed) {
                     // The kind word in the field would win: take it out.

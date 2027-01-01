@@ -14,7 +14,7 @@ import '../core/streams.dart';
 import '../core/voice.dart';
 import 'player.dart';
 import 'player_host.dart';
-import 'widgets.dart';
+import 'player_look.dart';
 
 /// Asks for a room code, joins, and opens the film the room is watching.
 Future<void> joinPartyDialog(BuildContext context) async {

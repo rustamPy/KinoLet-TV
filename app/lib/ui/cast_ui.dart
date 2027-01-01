@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../core/cast.dart';
-import 'widgets.dart';
+import 'player_look.dart';
+import 'widgets.dart' hide AppColors;
 
 /// Picks a TV in the home network; null when closed.
 Future<CastDevice?> pickTv(BuildContext context) => showModalBottomSheet<CastDevice>(

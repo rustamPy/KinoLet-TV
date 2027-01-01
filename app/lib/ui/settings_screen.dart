@@ -21,6 +21,7 @@ import 'server_screen.dart';
 import 'party_ui.dart';
 import 'player_host.dart';
 import '../core/party.dart';
+import 'theme.dart';
 import 'widgets.dart';
 import '../main.dart' show restartForPatch;
 import '../core/build_info.dart';
@@ -41,14 +42,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 8),
-            child: Text(title.toUpperCase(),
-                style: const TextStyle(color: AppColors.secondary, fontSize: 12, fontWeight: FontWeight.w600)),
+            child: Text(title, style: K.shelf),
           ),
-          Container(
-            decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12)),
+          Material(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(12),
+            clipBehavior: Clip.antiAlias,
             child: Column(children: [
               for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) const Divider(height: 1, indent: 52, color: Color(0x22FFFFFF)),
+                if (i > 0) const Divider(height: 1, indent: 52, color: K.line),
                 children[i],
               ],
             ]),
@@ -75,7 +77,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(nick.isEmpty ? 'Без ника' : nick,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                      style: K.card.copyWith(fontSize: 26, height: 1.1), maxLines: 1, overflow: TextOverflow.ellipsis),
                   const SizedBox(height: 4),
                   Text(
                       a.session == null
@@ -92,12 +94,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _icon(IconData i, Color c) => Container(
-        width: 30,
-        height: 30,
-        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(7)),
-        child: Icon(i, size: 18, color: Colors.white),
-      );
+  Widget _icon(IconData i) => SizedBox(width: 30, height: 30, child: Icon(i, size: 21, color: K.amber));
 
   Future<void> _rename() async {
     final c = TextEditingController(text: TransferServer.shared.name);
@@ -238,11 +235,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final up = Updater.shared;
         return Scaffold(
           appBar: AppBar(title: const Text('Профиль')),
-          body: ListView(padding: const EdgeInsets.only(bottom: 40), children: [
+          // A column of a readable width, at the left as in Kinolet.
+          body: ListView(
+              padding: EdgeInsets.only(
+                  bottom: 40, right: wideLayout(context) ? (MediaQuery.sizeOf(context).width - K.rail - 760).clamp(0, double.infinity) : 0),
+              children: [
             _header(a),
             _section('Аккаунт и синхронизация', [
               ListTile(
-                leading: _icon(CupertinoIcons.person_fill, Colors.blue),
+                leading: _icon(CupertinoIcons.person_fill),
                 title: Text(a.session == null ? 'Войти или создать аккаунт' : 'Аккаунт'),
                 subtitle: Text(
                   a.session == null
@@ -255,7 +256,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               if (a.session != null)
                 ListTile(
-                  leading: _icon(CupertinoIcons.arrow_2_circlepath, Colors.green),
+                  leading: _icon(CupertinoIcons.arrow_2_circlepath),
                   title: const Text('Синхронизировать сейчас'),
                   subtitle: a.lastSync == null
                       ? null
@@ -264,9 +265,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   trailing: a.syncing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
                   onTap: a.syncing ? null : () => a.syncNow(force: true),
                 ),
-              birthYearTile(context, _icon(CupertinoIcons.calendar, Colors.redAccent)),
+              birthYearTile(context, _icon(CupertinoIcons.calendar)),
               ListTile(
-                leading: _icon(CupertinoIcons.cloud_fill, Colors.cyan),
+                leading: _icon(CupertinoIcons.cloud_fill),
                 title: const Text('Сервер синхронизации'),
                 subtitle: Text(Supabase.isCustom ? 'Свой: ${Uri.parse(Supabase.url).host}' : 'Общий Vzor',
                     style: const TextStyle(color: AppColors.secondary, fontSize: 12)),
@@ -279,7 +280,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ]),
             _section('Плеер', [
               ListTile(
-                leading: _icon(CupertinoIcons.play_rectangle_fill, AppColors.accent),
+                leading: _icon(CupertinoIcons.play_rectangle_fill),
                 title: const Text('Плеер по умолчанию'),
                 trailing: DropdownButton<Provider?>(
                   value: st.provider,
@@ -296,7 +297,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               ListTile(
-                leading: _icon(CupertinoIcons.slider_horizontal_3, Colors.blueAccent),
+                leading: _icon(CupertinoIcons.slider_horizontal_3),
                 title: const Text('Качество по умолчанию'),
                 subtitle: const Text('Если такого нет, включится ближайшее ниже. Меняется и когда выбираешь качество в плеере',
                     style: TextStyle(color: AppColors.secondary, fontSize: 12)),
@@ -312,13 +313,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               SwitchListTile(
-                secondary: _icon(CupertinoIcons.forward_end_fill, Colors.teal),
+                secondary: _icon(CupertinoIcons.forward_end_fill),
                 title: const Text('Следующая серия автоматически'),
                 value: st.autoNext,
                 onChanged: st.setAutoNext,
               ),
               SwitchListTile(
-                secondary: _icon(CupertinoIcons.scissors, Colors.orange),
+                secondary: _icon(CupertinoIcons.scissors),
                 title: const Text('Пропускать заставку сама'),
                 subtitle: const Text('Без нажатия на «Пропустить заставку» (где плеер её отмечает, сейчас ACDN)',
                     style: TextStyle(color: AppColors.secondary, fontSize: 12)),
@@ -327,7 +328,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               if (Glow.supported)
                 SwitchListTile(
-                  secondary: _icon(CupertinoIcons.sun_max_fill, Colors.indigo),
+                  secondary: _icon(CupertinoIcons.sun_max_fill),
                   title: const Text('Свечение вокруг картинки'),
                   subtitle: const Text('Пустые полосы вокруг видео светятся его цветами',
                       style: TextStyle(color: AppColors.secondary, fontSize: 12)),
@@ -341,7 +342,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 builder: (context, _) {
                   final p = WatchParty.shared;
                   return ListTile(
-                    leading: _icon(CupertinoIcons.person_2_fill, Colors.pink),
+                    leading: _icon(CupertinoIcons.person_2_fill),
                     title: Text(p.active ? 'Комната ${p.code}' : 'Смотреть вместе'),
                     subtitle: Text(
                         p.active
@@ -371,7 +372,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             if (Voice.available) _section('Голос в комнате', const [Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: VoiceSettings())]),
             if (!Tizen.on) _section('Передача видео', [
               ListTile(
-                leading: _icon(CupertinoIcons.device_phone_portrait, Colors.indigo),
+                leading: _icon(CupertinoIcons.device_phone_portrait),
                 title: const Text('Имя устройства'),
                 subtitle: Text(TransferServer.shared.name, style: const TextStyle(color: AppColors.secondary, fontSize: 12)),
                 trailing: const Icon(CupertinoIcons.pencil, size: 18, color: AppColors.secondary),
@@ -380,7 +381,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ]),
             _section('AI-поиск', [
               ListTile(
-                leading: _icon(CupertinoIcons.sparkles, Colors.purple),
+                leading: _icon(CupertinoIcons.sparkles),
                 title: const Text('Нейросеть для AI-поиска'),
                 subtitle: Text(
                   '${_aiProviderName(st.aiProvider)} - ${_aiUsageHint(st.aiProvider, st.aiCallsToday)}',
@@ -392,7 +393,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ]),
             _section('Обратная связь', [
               ListTile(
-                leading: _icon(CupertinoIcons.ant_fill, Colors.redAccent),
+                leading: _icon(CupertinoIcons.ant_fill),
                 title: const Text('Сообщить о проблеме'),
                 subtitle: const Text('Что-то не работает или работает не так',
                     style: TextStyle(color: AppColors.secondary, fontSize: 12)),
@@ -400,7 +401,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 onTap: () => openFeedback(context, FeedbackKind.bug),
               ),
               ListTile(
-                leading: _icon(CupertinoIcons.lightbulb_fill, Colors.amber),
+                leading: _icon(CupertinoIcons.lightbulb_fill),
                 title: const Text('Предложить идею'),
                 subtitle: const Text('Что добавить или сделать удобнее',
                     style: TextStyle(color: AppColors.secondary, fontSize: 12)),
@@ -410,7 +411,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ]),
             _section('Приложение', [
               ListTile(
-                leading: _icon(CupertinoIcons.arrow_down_circle_fill, Colors.orange),
+                leading: _icon(CupertinoIcons.arrow_down_circle_fill),
                 title: Text(up.available != null
                     ? 'Обновить до ${up.available!.version}'
                     : up.patchReady
@@ -432,7 +433,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 },
               ),
               ListTile(
-                leading: _icon(CupertinoIcons.wrench_fill, Colors.grey),
+                leading: _icon(CupertinoIcons.wrench_fill),
                 title: const Text('Диагностика'),
                 trailing: const Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.secondary),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DiagnosticsScreen())),

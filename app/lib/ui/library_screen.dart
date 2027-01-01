@@ -11,6 +11,7 @@ import 'aninet_screen.dart';
 import 'avatar.dart';
 import 'share_library.dart';
 import '../core/updater.dart';
+import 'theme.dart';
 import 'widgets.dart';
 
 enum LibrarySort {
@@ -191,7 +192,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
   void _statusSheet(BuildContext context, LibraryEntry e) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: AppColors.card,
       builder: (c) => SafeArea(
         child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(title: Text(e.media.title, style: const TextStyle(fontWeight: FontWeight.bold))),
@@ -236,7 +236,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             padding: const EdgeInsets.symmetric(vertical: 12),
             decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12)),
             child: Column(children: [
-              Text(v, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+              Text(v, style: K.headline.copyWith(fontSize: 32)),
               const SizedBox(height: 2),
               Text(l, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.secondary)),
             ]),
@@ -269,11 +269,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
               child: ChoiceChip(
                 label: Text('${o.$2} ${count(o.$1)}'),
                 selected: o.$1 == selected,
-                showCheckmark: false,
-                selectedColor: AppColors.accent,
-                backgroundColor: AppColors.card,
-                side: BorderSide.none,
-                labelStyle: TextStyle(color: o.$1 == selected ? Colors.white : Colors.white70, fontSize: 13),
                 onSelected: (_) => onSelect(o.$1),
               ),
             ),

@@ -15,11 +15,13 @@ import '../core/detail_cache.dart';
 import '../core/streams.dart';
 import '../core/soundtrack.dart';
 import 'age_gate.dart';
+import 'art.dart';
 import 'comments.dart';
 import 'pictures_strip.dart';
 import 'player.dart';
 import 'player_host.dart';
 import 'soundtrack_ui.dart';
+import 'theme.dart';
 import 'web_player.dart';
 import 'widgets.dart';
 import '../core/tizen.dart';
@@ -68,6 +70,7 @@ class _DetailScreenState extends State<DetailScreen> {
   @override
   void dispose() {
     _playFocus.dispose();
+    _scrolled.dispose();
     super.dispose();
   }
 
@@ -202,10 +205,13 @@ class _DetailScreenState extends State<DetailScreen> {
     if (error != null) {
       return Scaffold(appBar: AppBar(title: Text(widget.item.title)), body: ErrorView(error!, onRetry: _load));
     }
-    return Scaffold(
-      body: ListenableBuilder(
+    final wide = wideLayout(context);
+    final page = ListenableBuilder(
         listenable: Listenable.merge([WatchHistory.shared, Library.shared, DownloadCenter.shared]),
         builder: (context, _) => CustomScrollView(slivers: [
+          if (wide)
+            SliverToBoxAdapter(child: _wideTop(d))
+          else
           SliverAppBar(
             pinned: true,
             // Taller in a big window: a wide picture was cut to a strip there.
@@ -231,7 +237,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x66000000), Colors.transparent, Color(0xE60D0D0F), AppColors.bg],
+                      colors: [Color(0x66000000), Colors.transparent, Color(0xE607080C), AppColors.bg],
                       stops: [0, 0.3, 0.85, 1],
                     ),
                   ),
@@ -241,16 +247,19 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+            padding: EdgeInsets.fromLTRB(16, 8, 16, d != null && d.related.isNotEmpty ? 0 : 40),
             sliver: SliverList.list(children: [
-              _actions(d),
-              const SizedBox(height: 10),
-              _statusMenu(),
-              const SizedBox(height: 12),
-              _mine(),
-              if (d != null && d.summary.isNotEmpty) ...[
+              if (!wide) ...[
+                _actions(d),
+                const SizedBox(height: 10),
+                _statusMenu(),
+                const SizedBox(height: 12),
+                _mine(),
+              ],
+              // Wide: its beginning stands under the title already.
+              if (d != null && d.summary.isNotEmpty && (!wide || d.summary.length > _brief)) ...[
                 const SizedBox(height: 18),
-                Text(d.summary, style: const TextStyle(height: 1.45, color: Color(0xDDFFFFFF))),
+                ConstrainedBox(constraints: const BoxConstraints(maxWidth: 820), child: Text(d.summary, style: K.body)),
               ],
               if (d != null) ...[const SizedBox(height: 14), _facts(d)],
               if (ost != null) ...[const SizedBox(height: 14), SoundtrackRow(ost!)],
@@ -258,7 +267,7 @@ class _DetailScreenState extends State<DetailScreen> {
               if (content != null && content!.seasons.isNotEmpty) ..._episodes(),
               if (d != null && d.related.isNotEmpty) ...[
                 const SizedBox(height: 26),
-                const Text('Похожее', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                Text('Похожее', style: K.shelf.copyWith(fontSize: 20)),
                 const SizedBox(height: 10),
               ],
             ]),
@@ -270,6 +279,65 @@ class _DetailScreenState extends State<DetailScreen> {
           SliverToBoxAdapter(
             child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 48), child: CommentsSection(url: url)),
           ),
+        ]),
+    );
+    if (!wide) return Scaffold(body: page);
+    return Scaffold(
+      body: Stack(fit: StackFit.expand, children: [
+        // The picture stays and the page goes over it, darker once it has gone up.
+        ListenableBuilder(
+          listenable: _scrolled,
+          builder: (_, _) => Backdrop(wide: pictures?.wide, poster: media.poster, thumb: media.thumb, dim: _scrolled.value),
+        ),
+        NotificationListener<ScrollUpdateNotification>(
+          onNotification: (n) {
+            if (n.depth == 0 && n.metrics.axis == Axis.vertical) _scrolled.value = n.metrics.pixels > 120;
+            return false;
+          },
+          child: page,
+        ),
+        // A TV's remote has its own Back.
+        if (!Orientation2.tv)
+          Positioned(
+            left: 8,
+            top: top + 8,
+            child: CircleAvatar(
+              backgroundColor: Colors.black45,
+              child: IconButton(icon: const Icon(CupertinoIcons.chevron_back, size: 20), onPressed: () => Navigator.maybePop(context)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  final _scrolled = ValueNotifier(false);
+
+  /// About as much of a description as the four lines under the title hold.
+  static const _brief = 330;
+
+  /// The first screen of a title, as in Kinolet: its name over the picture, what it is, and what
+  /// can be done with it.
+  Widget _wideTop(MediaDetail? d) {
+    final size = MediaQuery.sizeOf(context);
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: max(380, size.height * .86)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(K.pad, 60, K.pad, 8),
+        child: Column(mainAxisAlignment: MainAxisAlignment.end, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 700),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _titleBlock(d),
+              if (d != null && d.summary.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Text(d.summary, maxLines: 4, overflow: TextOverflow.ellipsis, style: K.body.copyWith(fontSize: 17)),
+              ],
+            ]),
+          ),
+          const SizedBox(height: 22),
+          _actions(d),
+          const SizedBox(height: 12),
+          _mine(),
         ]),
       ),
     );
@@ -289,40 +357,19 @@ class _DetailScreenState extends State<DetailScreen> {
     return Column(children: [bar(1), bar(.95), bar(.9), bar(.6)]);
   }
 
-  Widget _related(MediaDetail d) => SizedBox(
-        height: 230,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          itemCount: d.related.length,
-          separatorBuilder: (_, _) => const SizedBox(width: 12),
-          itemBuilder: (c, i) => SizedBox(width: 110, child: PosterCard(d.related[i])),
-        ),
-      );
+  Widget _related(MediaDetail d) => PosterRow(items: d.related);
 
-  Widget _titleBlock(MediaDetail? d) {
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-      Text(media.title, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, height: 1.1)),
-      const SizedBox(height: 8),
-      Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        if (media.year.isNotEmpty) Text(media.year, style: const TextStyle(color: AppColors.secondary)),
-        if (d != null && d.age > 0) AgeMark(d.age),
-        if (media.kp.isNotEmpty) Text('КП ${media.kp}', style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.w600)),
-        if (d != null && d.imdb.isNotEmpty)
-          Text('IMDb ${d.imdb}', style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.w600)),
-        if (d != null && d.quality.isNotEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(border: Border.all(color: Colors.white54), borderRadius: BorderRadius.circular(4)),
-            child: Text(d.quality, style: const TextStyle(fontSize: 11)),
-          ),
-      ]),
-      if (media.genre.isNotEmpty) ...[
-        const SizedBox(height: 4),
-        Text(media.genre, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: AppColors.secondary, fontSize: 13)),
-      ],
-    ]);
-  }
+  Widget _titleBlock(MediaDetail? d) => Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Text(media.title, style: K.heroFor(media.title, most: wideLayout(context) ? 74 : 44)),
+        const SizedBox(height: 12),
+        MetaLine(kp: media.kp, imdb: d?.imdb ?? '', words: [
+          media.year,
+          media.genre,
+        ], marks: [
+          if (d != null && d.age > 0) AgeMark(d.age),
+          if (d != null && d.quality.isNotEmpty) MetaLine.mark(d.quality),
+        ]),
+      ]);
 
   Widget _facts(MediaDetail d) {
     Widget line(String k, String v) => v.isEmpty
@@ -377,7 +424,8 @@ class _DetailScreenState extends State<DetailScreen> {
     // "Убрать" is a value of its own: a null pick is taken by PopupMenuButton for a dismissed
     // menu, so removing from the list did nothing.
     return PopupMenuButton<Object>(
-      color: AppColors.card,
+      tooltip: 'Мой список',
+      borderRadius: BorderRadius.circular(10),
       itemBuilder: (_) => [
         for (final v in WatchStatus.values)
           PopupMenuItem(
@@ -388,12 +436,13 @@ class _DetailScreenState extends State<DetailScreen> {
       ],
       onSelected: (v) => Library.shared.set(media, v is WatchStatus ? v : null),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 13),
-        decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12)),
-        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 18),
+        decoration: BoxDecoration(color: K.glass, borderRadius: BorderRadius.circular(10)),
+        child: Row(mainAxisSize: wideLayout(context) ? MainAxisSize.min : MainAxisSize.max, mainAxisAlignment: MainAxisAlignment.center, children: [
           Icon(s?.icon ?? CupertinoIcons.plus, color: s?.color ?? Colors.white, size: 20),
           const SizedBox(width: 8),
-          Text(s?.title ?? 'Добавить в мой список', style: const TextStyle(fontWeight: FontWeight.w600)),
+          Text(s?.title ?? (wideLayout(context) ? 'В мой список' : 'Добавить в мой список'), style: K.label.copyWith(fontWeight: FontWeight.w800)),
         ]),
       ),
     );
@@ -407,11 +456,11 @@ class _DetailScreenState extends State<DetailScreen> {
             ? 1
             : content!.episodes.length;
     final n = WatchHistory.shared.viewings(url, total);
-    return Column(children: [
+    return Column(crossAxisAlignment: wideLayout(context) ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
       StarRating(value: Library.shared.stars(url), onRate: (v) => Library.shared.rate(media, v)),
       if (n > 0) ...[
         const SizedBox(height: 6),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(CupertinoIcons.repeat, size: 14, color: AppColors.secondary),
           const SizedBox(width: 6),
           Text(viewingsText(n), style: const TextStyle(color: AppColors.secondary, fontSize: 13)),
@@ -442,11 +491,11 @@ class _DetailScreenState extends State<DetailScreen> {
           message: tooltip ?? '',
           child: InkWell(
             onTap: onTap,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             child: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12)),
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: K.glass, borderRadius: BorderRadius.circular(10)),
               child: Center(child: child),
             ),
           ),
@@ -457,26 +506,21 @@ class _DetailScreenState extends State<DetailScreen> {
         if (mounted && FocusManager.instance.highlightMode == FocusHighlightMode.traditional) _playFocus.requestFocus();
       });
     }
+    final wide = wideLayout(context);
+    final play = SizedBox(
+      height: 48,
+      child: FilledButton.icon(
+        focusNode: _playFocus,
+        onPressed: resume == null ? null : () => _play(resume),
+        icon: loadingStreams
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: K.muted))
+            : const Icon(CupertinoIcons.play_fill, size: 20),
+        label: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
+      ),
+    );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
-        Expanded(
-          child: SizedBox(
-            height: 52,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              focusNode: _playFocus,
-              onPressed: resume == null ? null : () => _play(resume),
-              icon: loadingStreams
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(CupertinoIcons.play_fill, size: 26),
-              label: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            ),
-          ),
-        ),
+        if (wide) ...[Flexible(child: play), const SizedBox(width: 12), _statusMenu()] else Expanded(child: play),
         if (!Tizen.on) const SizedBox(width: 8),
         if (!Tizen.on) square(
           dl == null
@@ -495,15 +539,14 @@ class _DetailScreenState extends State<DetailScreen> {
           const SizedBox(width: 8),
           PopupMenuButton<PlayerTab>(
             tooltip: 'Другие плееры',
-            color: AppColors.card,
-            itemBuilder: (_) => [
+                itemBuilder: (_) => [
               for (final p in web) PopupMenuItem(value: p, child: Text(p.source == 'trailer' ? 'Трейлер' : 'Плеер ${p.name}')),
             ],
             onSelected: (p) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => WebPlayerScreen(tab: p))),
             child: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(color: AppColors.card, borderRadius: BorderRadius.circular(12)),
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(color: K.glass, borderRadius: BorderRadius.circular(10)),
               child: const Icon(CupertinoIcons.ellipsis),
             ),
           ),
@@ -515,7 +558,8 @@ class _DetailScreenState extends State<DetailScreen> {
             style: const TextStyle(color: AppColors.secondary, fontSize: 13)),
         Align(
           alignment: Alignment.centerLeft,
-          child: TextButton(onPressed: () => _loadStreams(d!), child: const Text('Искать ещё раз')),
+          // Nothing to watch: the remote stands here instead of nowhere.
+          child: TextButton(autofocus: Orientation2.tv, onPressed: () => _loadStreams(d!), child: const Text('Искать ещё раз')),
         ),
       ],
     ]);
@@ -528,7 +572,7 @@ class _DetailScreenState extends State<DetailScreen> {
     return [
       const SizedBox(height: 24),
       Row(children: [
-        const Expanded(child: Text('Серии', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold))),
+        Expanded(child: Text('Серии', style: K.shelf.copyWith(fontSize: 20))),
         TextButton(
           onPressed: () => WatchHistory.shared.setWatched(media, s.episodes, !allWatched),
           child: Text(allWatched ? 'Снять отметки сезона' : 'Отметить сезон'),
@@ -544,10 +588,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 child: ChoiceChip(
                   label: Text('${seasons[i].number} сезон'),
                   selected: i == season,
-                  showCheckmark: false,
-                  selectedColor: AppColors.accent,
                   backgroundColor: AppColors.card,
-                  side: BorderSide.none,
                   onSelected: (_) => setState(() => season = i),
                 ),
               ),
@@ -556,8 +597,8 @@ class _DetailScreenState extends State<DetailScreen> {
       const SizedBox(height: 10),
       // Tiles: two in a row on a phone, more on a wider window.
       LayoutBuilder(builder: (context, box) {
-        const gap = 12.0;
-        final cols = (box.maxWidth / 210).floor().clamp(2, 6);
+        const gap = 14.0;
+        final cols = (box.maxWidth / 230).floor().clamp(2, 6);
         final w = (box.maxWidth - gap * (cols - 1)) / cols;
         return Wrap(spacing: gap, runSpacing: 14, children: [
           for (final e in s.episodes) SizedBox(width: w, child: _episodeTile(e)),
@@ -624,78 +665,44 @@ class _DetailScreenState extends State<DetailScreen> {
     final watched = p?.watched ?? false;
     final dl = DownloadCenter.shared.item(url, e.id);
     final started = p != null && !watched && p.position > 10;
-    return InkWell(
-      onTap: () => _play(e),
-      onLongPress: () => _episodeMenu(e),
+    final name = e.title.trim(), plain = name.isEmpty || name == e.number || name.toLowerCase().contains('сери');
+    return GestureDetector(
       onSecondaryTap: () => _episodeMenu(e),
-      borderRadius: BorderRadius.circular(10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(fit: StackFit.expand, children: [
-              NetImage(e.poster ?? '', fallback: media.poster),
-              if (watched) const ColoredBox(color: Color(0x99000000)),
-              Positioned(
-                left: 6,
-                top: 6,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(color: Colors.black.withValues(alpha: .65), borderRadius: BorderRadius.circular(6)),
-                  child: Text(e.number, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
-                ),
-              ),
-              if (watched)
-                const Center(child: Icon(CupertinoIcons.checkmark_circle_fill, color: Colors.greenAccent, size: 28))
-              else
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(color: Colors.black.withValues(alpha: .45), shape: BoxShape.circle),
-                    child: const Icon(CupertinoIcons.play_fill, size: 18),
-                  ),
-                ),
-              if (dl != null)
-                Positioned(
-                  right: 6,
-                  top: 6,
-                  child: dl.state == DownloadState.done
-                      ? const Icon(CupertinoIcons.arrow_down_circle_fill, color: Colors.greenAccent, size: 20)
+      child: TapCard(
+        onTap: () => _play(e),
+        onLongPress: () => _episodeMenu(e),
+        builder: (context, focused) => AspectRatio(
+          aspectRatio: 16 / 9,
+          child: StillCard(
+            art: e.poster ?? '',
+            fallback: media.poster,
+            title: plain ? '${e.number} серия' : '${e.number}. $name',
+            note: started
+                ? 'остановился на ${formatTime(p.position)}'
+                : watched
+                    ? (p!.viewings > 1 ? 'просмотрено ${times(p.viewings)}' : 'просмотрено')
+                    : e.duration > 0
+                        ? formatMinutes(e.duration)
+                        : '',
+            part: started ? p.fraction : null,
+            on: focused,
+            corner: Positioned(
+              right: 8,
+              top: 8,
+              child: Row(spacing: 6, children: [
+                if (dl != null)
+                  dl.state == DownloadState.done
+                      ? const Icon(CupertinoIcons.arrow_down_circle_fill, color: K.screen, size: 20)
                       : SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(value: dl.total > 0 ? dl.progress : null, strokeWidth: 2)),
-                ),
-              if (started)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: LinearProgressIndicator(value: p.fraction, minHeight: 3, color: AppColors.accent, backgroundColor: Colors.black54),
-                ),
-            ]),
+                if (watched) const Icon(CupertinoIcons.checkmark_circle_fill, color: K.amber, size: 20),
+              ]),
+            ),
           ),
         ),
-        const SizedBox(height: 6),
-        Text('${e.number} серия',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontWeight: FontWeight.w600, color: watched ? AppColors.secondary : Colors.white)),
-        Text(
-          started
-              ? 'остановился на ${formatTime(p.position)}'
-              : watched
-                  ? (p!.viewings > 1 ? 'просмотрено ${times(p.viewings)}' : 'просмотрено')
-                  : e.duration > 0
-                      ? formatMinutes(e.duration)
-                      : ' ',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: AppColors.secondary, fontSize: 12),
-        ),
-      ]),
+      ),
     );
   }
 }
@@ -853,7 +860,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
           border: Border.all(color: have ? Colors.greenAccent : Colors.transparent, width: 1.5),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Text(e.number, style: const TextStyle(fontWeight: FontWeight.w700)),
+        child: Text(e.number, style: TextStyle(fontWeight: FontWeight.w700, color: on ? K.ink : K.screen)),
       ),
     );
   }
@@ -905,7 +912,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
     }
     final seasons = widget.content.seasons;
     return ListView(controller: widget.scroll, padding: const EdgeInsets.all(16), children: [
-      Text('Скачать «${widget.media.title}»', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+      Text('Скачать «${widget.media.title}»', style: K.headline.copyWith(fontSize: 26)),
       const SizedBox(height: 14),
       ...[
         const Text('Источник', style: TextStyle(color: AppColors.secondary)),
@@ -915,8 +922,6 @@ class _DownloadSheetState extends State<_DownloadSheet> {
             ChoiceChip(
               label: Text(p.title, style: providers.contains(p) ? null : const TextStyle(color: AppColors.secondary)),
               selected: p == provider,
-              showCheckmark: false,
-              selectedColor: AppColors.accent,
               onSelected: (_) => setState(() {
                 provider = p;
                 height = null;
@@ -966,8 +971,6 @@ class _DownloadSheetState extends State<_DownloadSheet> {
               ChoiceChip(
                 label: Text(h >= 2160 ? '4K' : '${h}p'),
                 selected: h == height,
-                showCheckmark: false,
-                selectedColor: AppColors.accent,
                 onSelected: (_) => setState(() => height = h),
               ),
           ]),
@@ -1012,7 +1015,6 @@ class _DownloadSheetState extends State<_DownloadSheet> {
                   child: ChoiceChip(
                     label: Text('${seasons[i].number} сезон'),
                     selected: i == season,
-                    showCheckmark: false,
                     onSelected: (_) => setState(() => season = i),
                   ),
                 ),
@@ -1052,7 +1054,7 @@ class _DownloadSheetState extends State<_DownloadSheet> {
         ],
         const SizedBox(height: 16),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: AppColors.accent, minimumSize: const Size.fromHeight(50)),
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           onPressed: selected.isEmpty || provider == null || _why(provider!) != null
               ? null
               : () {
