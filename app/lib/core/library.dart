@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'models.dart';
+import 'people.dart';
 
 /// Swift's Date encodes as seconds since 2001-01-01; the cloud copy is shared with the iOS app, so we keep that clock.
 double nowRef() => DateTime.now().microsecondsSinceEpoch / 1e6 - 978307200;
@@ -36,9 +37,13 @@ class DiskStore {
 
   static Directory get dir => _dir!;
 
+  /// What each person has of their own; the rest is one for the device.
+  static const _personal = {'library', 'history2', 'progress2', 'tombstones'};
+  static String _path(String name) => '${(_personal.contains(name) ? People.dir() : dir).path}/$name.json';
+
   static dynamic load(String name) {
     try {
-      final f = File('${dir.path}/$name.json');
+      final f = File(_path(name));
       if (!f.existsSync()) return null;
       return jsonDecode(f.readAsStringSync());
     } catch (_) {
@@ -48,9 +53,9 @@ class DiskStore {
 
   static void save(String name, Object value) {
     try {
-      final f = File('${dir.path}/$name.json.tmp');
+      final f = File('${_path(name)}.tmp');
       f.writeAsStringSync(jsonEncode(value));
-      f.renameSync('${dir.path}/$name.json');
+      f.renameSync(_path(name));
     } catch (_) {}
   }
 }
@@ -147,7 +152,7 @@ class Tombstones {
 
   static void load() {
     final j = DiskStore.load('tombstones');
-    if (j is Map) all = {for (final e in j.entries) '${e.key}': (e.value as num).toDouble()};
+    all = {if (j is Map) for (final e in j.entries) '${e.key}': (e.value as num).toDouble()};
   }
 
   static void mark(String key) {
@@ -170,12 +175,12 @@ class Library extends ChangeNotifier {
 
   void load() {
     final j = DiskStore.load('library');
-    if (j is Map) {
-      entries = {
+    entries = {
+      if (j is Map)
         for (final e in j.entries)
           if (LibraryEntry.fromJson(e.value) case final v?) '${e.key}': v
-      };
-    }
+    };
+    notifyListeners();
   }
 
   WatchStatus? status(String url) => entries[url]?.status;
@@ -451,14 +456,14 @@ class WatchHistory extends ChangeNotifier {
 
   void load() {
     final h = DiskStore.load('history2');
-    if (h is List) entries = h.map(WatchEntry.fromJson).whereType<WatchEntry>().toList();
+    entries = h is List ? h.map(WatchEntry.fromJson).whereType<WatchEntry>().toList() : [];
     final p = DiskStore.load('progress2');
-    if (p is Map) {
-      progress = {
+    progress = {
+      if (p is Map)
         for (final e in p.entries)
           if (EpisodeProgress.fromJson(e.value) case final v?) '${e.key}': v
-      };
-    }
+    };
+    notifyListeners();
   }
 
   static String key(String mediaUrl, String episodeId) => '$mediaUrl#$episodeId';

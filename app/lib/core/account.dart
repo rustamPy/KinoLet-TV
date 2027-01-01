@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'diag.dart';
 import 'library.dart';
+import 'people.dart';
 
 /// Which Supabase project the account and sync live in: the shared Vzor one or the user's own.
 class Supabase {
@@ -91,6 +92,7 @@ class Supabase {
       await prefs.setString('backend.key', key);
     }
     Diag.log('account', 'backend', {'custom': isCustom});
+    People.shared.signOutOthers();
     Account.shared.signOut();
   }
 }
@@ -266,18 +268,32 @@ class Account extends ChangeNotifier {
   DateTime? busyUntil;
   int _failures = 0;
 
-  File get _sessionFile => File('${DiskStore.dir.path}/.session.json');
+  static const sessionName = '.session.json', _lastSyncKey = 'account.lastSync';
+  File get _sessionFile => File('${People.dir().path}/$sessionName');
 
   Future<void> load() async {
     await Supabase.load();
-    try {
-      if (_sessionFile.existsSync()) session = AuthSession.fromJson(jsonDecode(_sessionFile.readAsStringSync()));
-    } catch (_) {}
+    _readSession();
     final prefs = await SharedPreferences.getInstance();
-    final t = prefs.getString('account.lastSync');
+    final t = prefs.getString(People.key(_lastSyncKey));
     if (t != null) lastSync = DateTime.tryParse(t);
     Library.shared.onChange = scheduleSync;
     WatchHistory.shared.onChange = scheduleSync;
+  }
+
+  void _readSession() {
+    try {
+      if (_sessionFile.existsSync()) session = AuthSession.fromJson(jsonDecode(_sessionFile.readAsStringSync()));
+    } catch (_) {}
+  }
+
+  /// Another person watches (see [People]): their own sign-in, and nothing left of the one before.
+  void loadPerson() {
+    pendingEmail = null;
+    _pendingPassword = null;
+    _forget();
+    _readSession();
+    notifyListeners();
   }
 
   void startPeriodicSync() {
@@ -312,8 +328,10 @@ class Account extends ChangeNotifier {
     if (email == null) return false;
     error = null;
     notifyListeners();
+    final turn = People.shared.turn;
     try {
       final r = await _call('/auth/v1/verify', 'POST', {'type': 'email', 'email': email, 'token': code.trim()});
+      if (turn != People.shared.turn) return false;
       final s = _parseSession(r, email);
       if (s == null) {
         // Confirmed but no session in the reply: sign in with the password we still hold.
@@ -324,6 +342,7 @@ class Account extends ChangeNotifier {
       _signedIn(s);
       return true;
     } catch (e) {
+      if (turn != People.shared.turn) return false;
       final m = _say(e);
       error = m.contains('expired') || m.contains('invalid') || m.contains('403') ? 'Код неверный или устарел' : m;
       notifyListeners();
@@ -351,12 +370,17 @@ class Account extends ChangeNotifier {
   }
 
   void signOut() {
-    _pending?.cancel();
-    Realtime.shared.disconnect();
-    session = null;
+    _forget();
     try {
       _sessionFile.deleteSync();
     } catch (_) {}
+    notifyListeners();
+  }
+
+  void _forget() {
+    _pending?.cancel();
+    Realtime.shared.disconnect();
+    session = null;
     lastSync = null;
     cloudSummary = null;
     _stamp = null;
@@ -364,7 +388,6 @@ class Account extends ChangeNotifier {
     busyUntil = null;
     _failures = 0;
     error = null;
-    notifyListeners();
   }
 
   void scheduleSync() {
@@ -402,21 +425,29 @@ class Account extends ChangeNotifier {
   Future<void> _syncOnce() async {
     final s = session;
     if (s == null) return;
+    // Someone else began to watch while the network answered: not theirs, and not to be mixed in.
+    final turn = People.shared.turn;
+    bool gone() => turn != People.shared.turn;
     try {
       final token = await _validToken();
-      if (await _unchanged(token, s.userID)) {
+      if (gone()) return;
+      final same = await _unchanged(token, s.userID);
+      if (gone()) return;
+      if (same) {
         _ok();
         Realtime.shared.connect(s.userID, token);
         return;
       }
       for (var attempt = 1;; attempt++) {
         final remote = await _fetchRemote(token, s.userID);
+        if (gone()) return;
         final local = SyncPayload.local();
         final merged = remote.payload == null ? local : SyncPayload.merge(local, remote.payload!);
         final changed = remote.payload == null || remote.payload!.fingerprint() != merged.fingerprint();
         if (!changed) _stamp = remote.stamp;
         if (changed) {
           final stamp = await _upload(merged, token, s.userID, remote.stamp, remote.exists);
+          if (gone()) return;
           _stamp = stamp;
           if (stamp == null) {
             Diag.log('account', 'upload-conflict', {'attempt': attempt});
@@ -451,6 +482,7 @@ class Account extends ChangeNotifier {
         return;
       }
     } catch (e) {
+      if (gone()) return;
       if (e is AccountError && e.transient) {
         _failures++;
         final secs = min(600, 30 * pow(2, _failures - 1).toInt()) + Random().nextInt(15);
@@ -467,7 +499,8 @@ class Account extends ChangeNotifier {
 
   void _ok() {
     lastSync = DateTime.now();
-    SharedPreferences.getInstance().then((p) => p.setString('account.lastSync', lastSync!.toIso8601String()));
+    final key = People.key(_lastSyncKey), at = lastSync!.toIso8601String();
+    SharedPreferences.getInstance().then((p) => p.setString(key, at));
     error = null;
     busyUntil = null;
     _failures = 0;
@@ -495,8 +528,10 @@ class Account extends ChangeNotifier {
   Future<bool> _authenticate(String path, String email, String password) async {
     error = null;
     notifyListeners();
+    final turn = People.shared.turn;
     try {
       final r = await _call(path, 'POST', {'email': email, 'password': password});
+      if (turn != People.shared.turn) return false;
       final s = _parseSession(r, email);
       if (s == null) {
         pendingEmail = email;
@@ -507,6 +542,7 @@ class Account extends ChangeNotifier {
       _signedIn(s);
       return true;
     } catch (e) {
+      if (turn != People.shared.turn) return false;
       final m = _say(e);
       if (m.contains('Почта не подтверждена')) {
         pendingEmail = email;
@@ -554,8 +590,14 @@ class Account extends ChangeNotifier {
     final s = session;
     if (s == null) throw AccountError(-1, 'Ты не вошёл в аккаунт');
     if (s.expiresAt.isAfter(DateTime.now())) return s.accessToken;
+    final turn = People.shared.turn, file = _sessionFile;
     final j = await _call('/auth/v1/token?grant_type=refresh_token', 'POST', {'refresh_token': s.refreshToken});
     final fresh = _parseSession(j, s.email);
+    if (turn != People.shared.turn) {
+      // The old one works no more: kept for the person it belongs to, or they would be signed out.
+      if (fresh != null && file.existsSync()) file.writeAsStringSync(jsonEncode(fresh.toJson()));
+      throw AccountError(-1, 'Смотрит уже другой');
+    }
     if (fresh == null) {
       signOut();
       throw AccountError(-1, 'Сессия истекла, войди снова');
@@ -751,6 +793,8 @@ class Realtime {
     try {
       final ws = await WebSocket.connect(
           '${Supabase.url.replaceFirst('https://', 'wss://')}/realtime/v1/websocket?apikey=${Supabase.anonKey}&vsn=1.0.0');
+      // Signed out, or another person, while it was opening.
+      if (_uid != uid || _ws != null) return unawaited(ws.close());
       _ws = ws;
       _send({
         'topic': _topic,

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account.dart';
 import 'diag.dart';
+import 'people.dart';
 import 'settings.dart';
 
 /// What others see of you: the nick (in rooms, comments, the shared page) and a picture. One place
@@ -17,7 +18,7 @@ class Profile extends ChangeNotifier {
   Profile._();
   static final shared = Profile._();
 
-  static const _avatarKey = 'profile.avatar', _stampKey = 'profile.stamp';
+  static const avatarKey = 'profile.avatar', _stampKey = 'profile.stamp';
   SharedPreferences? _p;
   String avatar = '';
 
@@ -29,10 +30,17 @@ class Profile extends ChangeNotifier {
 
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
-    avatar = _p!.getString(_avatarKey) ?? '';
-    _stamp = _p!.getInt(_stampKey) ?? 0;
     Account.shared.addListener(_accountChanged);
+    loadPerson();
+  }
+
+  /// The one who watches now (see [People]), after their settings and session.
+  void loadPerson() {
+    avatar = _p?.getString(People.key(avatarKey)) ?? '';
+    _stamp = _p?.getInt(People.key(_stampKey)) ?? 0;
+    _uid = null;
     _accountChanged();
+    notifyListeners();
   }
 
   /// On sign-in (or another account), the newer of this device and the server wins.
@@ -54,7 +62,7 @@ class Profile extends ChangeNotifier {
 
   Future<void> setAvatar(String v) async {
     avatar = v;
-    _p?.setString(_avatarKey, v);
+    _p?.setString(People.key(avatarKey), v);
     _touch();
     await push();
   }
@@ -63,18 +71,20 @@ class Profile extends ChangeNotifier {
   Future<void> setPhoto(Uint8List png) async {
     final s = Account.shared.session;
     if (s == null) throw AccountError(-1, 'Чтобы поставить своё фото, войди в аккаунт');
+    final turn = People.shared.turn;
     final r = await Account.shared.api('/storage/v1/object/avatars/${s.userID}.png', 'POST',
         bytes: png, headers: {'Content-Type': 'image/png', 'x-upsert': 'true', 'Cache-Control': 'max-age=31536000'});
     if (r.status < 200 || r.status >= 300) {
       Diag.log('profile', 'photo-failed', {'status': r.status, 'body': r.body});
       throw AccountError(r.status, 'Не удалось загрузить фото');
     }
+    if (turn != People.shared.turn) return;
     await setAvatar('photo:${DateTime.now().millisecondsSinceEpoch}');
   }
 
   void _touch() {
     _stamp = DateTime.now().millisecondsSinceEpoch;
-    _p?.setInt(_stampKey, _stamp);
+    _p?.setInt(People.key(_stampKey), _stamp);
     notifyListeners();
   }
 
@@ -103,8 +113,10 @@ class Profile extends ChangeNotifier {
   Future<void> pull() async {
     final s = Account.shared.session;
     if (s == null) return;
+    final turn = People.shared.turn;
     try {
       final r = await Account.shared.api('/rest/v1/profiles?select=nick,avatar,updated_at&user_id=eq.${s.userID}', 'GET');
+      if (turn != People.shared.turn) return;
       if (r.status < 200 || r.status >= 300) {
         Diag.log('profile', 'pull-failed', {'status': r.status});
         return;
@@ -115,9 +127,9 @@ class Profile extends ChangeNotifier {
       if (row != null && remote > _stamp) {
         Settings.shared.setNick('${row['nick'] ?? ''}');
         avatar = '${row['avatar'] ?? ''}';
-        _p?.setString(_avatarKey, avatar);
+        _p?.setString(People.key(avatarKey), avatar);
         _stamp = remote;
-        _p?.setInt(_stampKey, _stamp);
+        _p?.setInt(People.key(_stampKey), _stamp);
         notifyListeners();
       } else if (row == null || remote < _stamp) {
         await push();

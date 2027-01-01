@@ -12,6 +12,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vzor/core/detail_cache.dart';
 import 'package:vzor/core/library.dart';
+import 'package:vzor/core/people.dart';
 import 'package:vzor/core/phone_login.dart';
 import 'package:vzor/core/profile.dart';
 import 'package:vzor/core/premium.dart';
@@ -22,6 +23,7 @@ import 'package:vzor/ui/avatar.dart';
 import 'package:vzor/ui/detail.dart';
 import 'package:vzor/ui/home.dart';
 import 'package:vzor/ui/library_screen.dart';
+import 'package:vzor/ui/people_screen.dart';
 import 'package:vzor/ui/phone_login.dart';
 import 'package:vzor/ui/player_host.dart';
 import 'package:vzor/ui/player_look.dart' show PlayerLook;
@@ -144,6 +146,20 @@ extension on WidgetTester {
       await pump(const Duration(milliseconds: 60));
     }
     await settle(then);
+  }
+
+  /// To [f] by the arrows alone, from wherever the remote is, and OK on it.
+  Future<void> go(Finder f) async {
+    FocusNode at() => FocusManager.instance.primaryFocus!;
+    bool on() => f.evaluate().isNotEmpty && at().rect.contains(getRect(f.first).center);
+    for (var i = 0; i < 40 && !on(); i++) {
+      final d = getRect(f.first).center - at().rect.center;
+      final was = at();
+      await remote([d.dx.abs() > 260 || d.dy.abs() < at().rect.height / 2 ? (d.dx > 0 ? right : left) : (d.dy > 0 ? down : up)], then: 100);
+      if (at() == was) await remote([d.dy > 0 ? down : up], then: 100);
+    }
+    expect(on(), isTrue, reason: 'reached $f');
+    await remote([ok], then: 200);
   }
 
   Future<void> back() async {
@@ -418,20 +434,7 @@ void main() {
     editProfile(t.element(find.byType(TvHome)));
     await t.settle();
     expect(find.text('Фото'), findsNothing); // a TV has none to choose from
-    // Everything is reached by the arrows alone, starting where the page puts the remote.
-    FocusNode at() => FocusManager.instance.primaryFocus!;
-    bool on(Finder f) => f.evaluate().isNotEmpty && (at().rect.overlaps(t.getRect(f.first)) && at().rect.contains(t.getRect(f.first).center));
-    Future<void> go(Finder f) async {
-      for (var i = 0; i < 40 && !on(f); i++) {
-        final to = t.getRect(f.first).center, from = at().rect.center, d = to - from;
-        final was = at();
-        await t.remote([d.dx.abs() > 260 || d.dy.abs() < 12 ? (d.dx > 0 ? right : left) : (d.dy > 0 ? down : up)], then: 100);
-        if (at() == was) await t.remote([d.dy > 0 ? down : up], then: 100);
-      }
-      expect(on(f), isTrue, reason: 'reached $f');
-      await t.remote([ok], then: 200);
-    }
-
+    final go = t.go;
     await go(find.text('Иконка'));
     await go(find.byIcon(avatarIcons[3]));
     await t.shot('tv-profile');
@@ -449,6 +452,87 @@ void main() {
     expect(find.descendant(of: find.byType(SideRail), matching: find.byIcon(avatarIcons[3])), findsOneWidget);
     await t.shot('tv-profile-menu');
     expect(find.byType(TvHome), findsOneWidget);
+    await t.close();
+  });
+
+  _walk('several people on a TV: a new one, their own list, back to the first, asked at launch', (t) async {
+    // As main does it.
+    await People.shared.load();
+    await Settings.shared.load();
+    await Profile.shared.load();
+    await t.open();
+    final mine = Library.shared.entries.length;
+    expect(mine, greaterThan(0));
+    Future<void> toPeople(String line) async {
+      await t.remote([left, left, left]);
+      expect(_railHas(t), isTrue);
+      await t.remote([down, down, down, down, down], then: 200);
+      for (var i = 0; i < 6 && find.byType(SettingsScreen).evaluate().isEmpty; i++) {
+        await t.remote([ok]);
+        if (find.byType(SettingsScreen).evaluate().isEmpty) await t.remote([left, up], then: 200);
+      }
+      await t.go(find.text(line));
+      await t.settle();
+      expect(find.byType(PeopleScreen), findsOneWidget);
+    }
+
+    await toPeople('Добавить профиль');
+    await t.shot('tv-people-one');
+    await t.back();
+    expect(find.byType(PeopleScreen), findsNothing);
+    await t.go(find.text('Добавить профиль'));
+    await t.settle();
+    await t.go(find.text('Добавить'));
+    await t.settle();
+    expect(find.text('Ник и картинка'), findsOneWidget);
+    await t.go(find.text('Сохранить'));
+    await t.settle();
+    expect(find.byType(TvHome), findsOneWidget);
+    expect(People.shared.now, isNotEmpty);
+    expect(Library.shared.entries, isEmpty);
+    expect(WatchHistory.shared.entries, isEmpty);
+    expect(find.text('Продолжить просмотр'), findsNothing);
+    final menu = find.descendant(of: find.byType(SideRail), matching: find.byType(Avatar));
+    expect(t.widget<Avatar>(menu).avatar, People.shared.look(People.shared.now).avatar);
+    expect(t.widget<Avatar>(menu).avatar, startsWith('p:'));
+    await t.shot('tv-person-new');
+
+    await toPeople('Сменить профиль');
+    await t.shot('tv-people');
+    await t.go(find.text('Без ника'));
+    await t.settle();
+    expect(People.shared.now, '');
+    expect(Library.shared.entries.length, mine);
+    expect(find.byType(TvHome), findsOneWidget);
+
+    // Launched again: who is watching, before anything else.
+    await t.pumpWidget(const SizedBox());
+    await People.shared.load();
+    await t.open();
+    expect(find.byType(PeopleScreen), findsOneWidget);
+    expect(find.byType(TvHome), findsNothing);
+    await t.go(find.text('Зритель 2'));
+    await t.settle();
+    expect(find.byType(TvHome), findsOneWidget);
+    expect(Library.shared.entries, isEmpty);
+
+    // Taken away: the question first, with Cancel under the remote.
+    await t.remote([left, left, left]);
+    await t.remote([down, down, down, down, down], then: 200);
+    for (var i = 0; i < 6 && find.byType(SettingsScreen).evaluate().isEmpty; i++) {
+      await t.remote([ok]);
+      if (find.byType(SettingsScreen).evaluate().isEmpty) await t.remote([left, up], then: 200);
+    }
+    await t.go(find.text('Удалить этот профиль'));
+    await t.settle();
+    await t.remote([ok]);
+    expect(People.shared.ids.length, 2);
+    await t.go(find.text('Удалить этот профиль'));
+    await t.settle();
+    await t.go(find.text('Удалить'));
+    await t.settle();
+    expect(People.shared.ids, ['']);
+    expect(Library.shared.entries.length, mine);
     await t.close();
   });
 

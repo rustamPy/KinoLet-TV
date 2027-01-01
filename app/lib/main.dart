@@ -27,6 +27,7 @@ import 'core/library.dart';
 import 'core/site.dart';
 import 'core/transfer.dart';
 import 'core/party.dart';
+import 'core/people.dart';
 import 'core/posters.dart';
 import 'core/premium.dart';
 import 'core/settings.dart';
@@ -39,6 +40,7 @@ import 'core/site_relay.dart';
 import 'ui/library_screen.dart';
 import 'ui/avatar.dart';
 import 'ui/settings_screen.dart';
+import 'ui/people_screen.dart';
 import 'ui/rail.dart';
 import 'ui/splash.dart';
 import 'ui/theme.dart';
@@ -90,6 +92,7 @@ Future<void> main(List<String> args) async {
     return false;
   };
   await DiskStore.init();
+  await People.shared.load(); // whose data everything below reads
   await Settings.shared.load();
   // The film site through our relay where it is cut off (Russia), checked right away.
   HttpOverrides.global = RelayHttpOverrides();
@@ -167,7 +170,12 @@ class VzorApp extends StatelessWidget {
           ],
         ),
       ),
-      home: const RootScreen(),
+      home: ListenableBuilder(
+        listenable: People.shared,
+        // Another person: every screen anew, with nothing of the one before left open.
+        builder: (_, _) =>
+            People.shared.asking ? const PeopleScreen() : RootScreen(key: ValueKey(People.shared.now)),
+      ),
     );
   }
 }

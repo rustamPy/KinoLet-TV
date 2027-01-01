@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/account.dart';
+import '../core/people.dart';
 import '../core/profile.dart';
 import 'glow.dart';
 import 'avatar.dart';
@@ -18,6 +19,7 @@ import '../core/feedback.dart';
 import 'library_screen.dart';
 import 'server_screen.dart';
 import 'party_ui.dart';
+import 'people_screen.dart';
 import 'player_host.dart';
 import '../core/party.dart';
 import 'theme.dart';
@@ -91,6 +93,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _deletePerson() async {
+    final id = People.shared.now, nick = Profile.shared.nick, signedIn = Account.shared.session != null;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Удалить «${nick.isEmpty ? 'Без ника' : nick}»?'),
+        content: Text('«Моё» и история этого профиля сотрутся на этом устройстве. '
+            '${signedIn ? 'То, что уже в облаке, останется в аккаунте.' : 'Вернуть их нельзя.'}'),
+        actions: [
+          TextButton(autofocus: true, onPressed: () => Navigator.pop(d, false), child: const Text('Отмена')),
+          TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Удалить')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    await usePerson('');
+    await People.shared.remove(id);
   }
 
   Widget _icon(IconData i) => SizedBox(width: 30, height: 30, child: Icon(i, size: 21, color: K.amber));
@@ -227,7 +248,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Account.shared, Settings.shared, Updater.shared, Profile.shared]),
+      listenable: Listenable.merge([Account.shared, Settings.shared, Updater.shared, Profile.shared, People.shared]),
       builder: (context, _) {
         final a = Account.shared;
         final st = Settings.shared;
@@ -240,6 +261,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   bottom: 40, right: wideLayout(context) ? (MediaQuery.sizeOf(context).width - K.rail - 760).clamp(0, double.infinity) : 0),
               children: [
             _header(a),
+            _section('Кто смотрит', [
+              ListTile(
+                leading: _icon(CupertinoIcons.person_2_fill),
+                title: Text(People.shared.ids.length > 1 ? 'Сменить профиль' : 'Добавить профиль'),
+                subtitle: const Text('У каждого своё «Моё», история, рекомендации и аккаунт',
+                    style: TextStyle(color: AppColors.secondary, fontSize: 12)),
+                trailing: const Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.secondary),
+                onTap: () => Navigator.of(context, rootNavigator: true)
+                    .push(MaterialPageRoute<void>(builder: (_) => const PeopleScreen())),
+              ),
+              if (People.shared.now.isNotEmpty)
+                ListTile(
+                  leading: _icon(CupertinoIcons.trash),
+                  title: const Text('Удалить этот профиль'),
+                  onTap: _deletePerson,
+                ),
+            ]),
             _section('Аккаунт и синхронизация', [
               ListTile(
                 leading: _icon(CupertinoIcons.person_fill),

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'people.dart';
 import 'providers/site_provider.dart';
 
 /// Small user preferences.
@@ -96,7 +97,6 @@ class Settings extends ChangeNotifier {
     sectionSort = SiteSort.values.where((v) => v.name == _p!.getString('settings.sectionSort')).firstOrNull ?? SiteSort.date;
     skipInserts = _p!.getBool('settings.skipInserts') ?? false;
     glow = _p!.getBool('settings.glow') ?? true;
-    nick = _p!.getString('settings.nick') ?? '';
     mic = _p!.getString('settings.mic') ?? '';
     noise = NoiseMode.values.where((v) => v.name == _p!.getString('settings.noise')).firstOrNull ?? NoiseMode.strong;
     duck = _p!.getBool('settings.duck') ?? true;
@@ -119,11 +119,20 @@ class Settings extends ChangeNotifier {
     if (validModel != savedModel) _p?.remove('settings.aiModel');
     aiCallsToday = _p!.getInt('settings.aiCallsToday') ?? 0;
     aiCallsDate = _p!.getString('settings.aiCallsDate') ?? '';
+    loadPerson();
+  }
+
+  static const nickKey = 'settings.nick', _choicesKey = 'settings.choices';
+
+  /// What is not the device's but the person's who watches (see [People]).
+  void loadPerson() {
+    nick = _p?.getString(People.key(nickKey)) ?? '';
     try {
-      _choices = Map<String, Object?>.from(jsonDecode(_p!.getString('settings.choices') ?? '{}') as Map);
+      _choices = Map<String, Object?>.from(jsonDecode(_p?.getString(People.key(_choicesKey)) ?? '{}') as Map);
     } catch (_) {
       _choices = {};
     }
+    notifyListeners();
   }
 
   void setMic(String v) {
@@ -212,7 +221,7 @@ class Settings extends ChangeNotifier {
     if (_choices['last:$media'] == p.name) return;
     _choices.remove('last:$media');
     _choices['last:$media'] = p.name;
-    _p?.setString('settings.choices', jsonEncode(_choices));
+    _p?.setString(People.key(_choicesKey), jsonEncode(_choices));
   }
 
   void setChoice(String media, Provider provider, String? dub) {
@@ -221,7 +230,7 @@ class Settings extends ChangeNotifier {
     while (_choices.length > 300) {
       _choices.remove(_choices.keys.first);
     }
-    _p?.setString('settings.choices', jsonEncode(_choices));
+    _p?.setString(People.key(_choicesKey), jsonEncode(_choices));
   }
 
   void setGlow(bool v) {
@@ -256,7 +265,7 @@ class Settings extends ChangeNotifier {
 
   void setNick(String v) {
     nick = v.trim().length > 32 ? v.trim().substring(0, 32) : v.trim();
-    nick.isEmpty ? _p?.remove('settings.nick') : _p?.setString('settings.nick', nick);
+    nick.isEmpty ? _p?.remove(People.key(nickKey)) : _p?.setString(People.key(nickKey), nick);
     notifyListeners();
   }
 }
