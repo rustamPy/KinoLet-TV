@@ -19,7 +19,7 @@ main() {
   mkdir -p "$HOME/Downloads"
   say "Скачиваю Vzor Tizen Installer..." "Downloading Vzor Tizen Installer..."
   curl -fL --retry 3 --progress-bar -o "$dmg.part" \
-    "https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-Installer-mac-$chip.dmg"
+    "https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-$chip.dmg"
   hdiutil verify -quiet "$dmg.part"
   mv -f "$dmg.part" "$dmg"
   open "$dmg"

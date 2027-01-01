@@ -75,9 +75,9 @@ irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 
 
 | Компьютер | Файл |
 |---|---|
-| Mac с чипом Apple (M1 и новее) | [Vzor-Tizen-Installer-mac-apple.dmg](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-Installer-mac-apple.dmg) |
-| Mac с процессором Intel | [Vzor-Tizen-Installer-mac-intel.dmg](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-Installer-mac-intel.dmg) |
-| Windows 10 и 11 | [Vzor-Tizen-Installer-windows.exe](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-Installer-windows.exe) |
+| Mac с чипом Apple (M1 и новее) | [Vzor-Tizen-mac-apple.dmg](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-apple.dmg) |
+| Mac с процессором Intel | [Vzor-Tizen-mac-intel.dmg](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-intel.dmg) |
+| Windows 10 и 11 | [Vzor-Tizen-windows.exe](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-windows.exe) |
 
 </details>
 
@@ -125,7 +125,7 @@ sdb devices
 cd app
 flutter-tizen pub get
 flutter-tizen build tpk --device-profile tv --release
-sdb install build/tizen/tpk/com.nanomolydev.vzor-1.0.0.tpk
+sdb install build/tizen/tpk/com.rustampy.vzor-tizen-1.0.0.tpk
 ```
 
 Vzor Tizen появится в **Apps**.

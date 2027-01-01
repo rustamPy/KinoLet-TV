@@ -111,11 +111,11 @@ public sealed class MainWindow : Window, IAsk
                     Quiet(T("Отмена", "Cancel"), Cancel));
                 break;
             case Page.RemoveOld:
-                Add(Head(T("На телевизоре уже есть старый Vzor", "An older Vzor is already on this TV")),
+                Add(Head(T("Vzor Tizen уже есть на телевизоре", "Vzor Tizen is already on this TV")),
                     Say(T("Он подписан другим сертификатом, поэтому обновить его нельзя: сначала его нужно удалить.",
                         "It is signed with another certificate, so it can't be updated: it has to be removed first.")),
-                    Say(T("Вместе с ним сотрутся история и списки на телевизоре. Если ты вошёл в него по почте, они вернутся после входа. Если нет, сначала войди в старом Vzor.",
-                        "Its history and lists on the TV go with it. If you signed in to it by email, they come back after you sign in. If not, sign in on the old Vzor first."), Ink),
+                    Say(T("Вместе с ним сотрутся история и списки на телевизоре. Если ты вошёл в него по почте, они вернутся после входа. Если нет, сначала войди в нём.",
+                        "Its history and lists on the TV go with it. If you signed in to it by email, they come back after you sign in. If not, open it on the TV and sign in first."), Ink),
                     Primary(T("Не удалять", "Keep it"), () => _remove?.TrySetResult(false)),
                     Quiet(T("Удалить старый и поставить новый", "Remove the old one and install"), () => { Show(Page.Working); _remove?.TrySetResult(true); }));
                 break;

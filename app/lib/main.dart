@@ -29,7 +29,6 @@ import 'core/transfer.dart';
 import 'core/party.dart';
 import 'core/posters.dart';
 import 'core/settings.dart';
-import 'core/old_id.dart';
 import 'core/open_files.dart';
 import 'core/updater.dart';
 import 'ui/catalog.dart';
@@ -54,7 +53,6 @@ Future<void> main(List<String> args) async {
   // CI's smoke test (.github/workflows/linux-smoke.yml): only a player on this file, nothing else.
   final smoke = Platform.environment['VZOR_SMOKE_VIDEO'];
   if (smoke != null) return runApp(SmokePlayer(smoke));
-  await OldId.move(); // first: the data of the app's old id (see OldId)
   // The torrent engine checked with no window (see TorrentSelfCheck), then quit: before the
   // window is set up (that waits for a window to show).
   final torrentTest = Platform.environment['VZOR_TORRENTTEST'];
@@ -79,7 +77,6 @@ Future<void> main(List<String> args) async {
   if (files != null) Diag.log('app', 'open-files', {'limit': files});
   Pip.init();
   KeyNav.init();
-  if (OldId.result != null) Diag.log('app', 'old-id', OldId.result!);
   // Errors nobody caught go to the log too: a screen that failed to build was only a blank one.
   final shown = FlutterError.onError;
   FlutterError.onError = (d) {

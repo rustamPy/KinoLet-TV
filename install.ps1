@@ -7,7 +7,7 @@
   $folder = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path
   $exe = Join-Path $folder 'Vzor-Tizen-Installer.exe'
   Write-Host 'Downloading Vzor Tizen Installer (about 50 MB)...'
-  Invoke-WebRequest -UseBasicParsing 'https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-Installer-windows.exe' -OutFile $exe
+  Invoke-WebRequest -UseBasicParsing 'https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-windows.exe' -OutFile $exe
   Start-Process $exe
   Write-Host "Done. The installer is open, and saved here: $exe"
 }

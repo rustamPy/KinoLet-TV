@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Builds the installer for people into installer/out: a .dmg for Apple and Intel Macs, an .exe for
 # Windows. Runs on a Mac with the .NET 10 SDK. Any of: ./build.sh [osx-arm64] [osx-x64] [win-x64]
+# Publishing: never replace a file of a release under the same name. GitHub's link can lead to the
+# deleted one (404) for several minutes. Make a new release, or give the file another name.
 set -euo pipefail
 cd "$(dirname "$0")"
 DOTNET="${DOTNET:-dotnet}"
@@ -15,7 +17,7 @@ for rid in "$@"; do
   "$DOTNET" publish VzorInstaller.csproj -c Release -r "$rid" --self-contained -o "$work/app" -v quiet \
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
   case $rid in
-    win-*) cp "$work/app/VzorInstaller.exe" out/Vzor-Tizen-Installer-windows.exe ;;
+    win-*) cp "$work/app/VzorInstaller.exe" out/Vzor-Tizen-windows.exe ;;
     osx-*)
       name=$([ "$rid" = osx-arm64 ] && echo apple || echo intel)
       app="$work/dmg/Vzor Tizen Installer.app"
@@ -30,7 +32,7 @@ for rid in "$@"; do
       # Without Apple's paid certificate: macOS asks once before the first start (see README).
       codesign --force --deep --sign - "$app"
       ln -s /Applications "$work/dmg/Applications"
-      hdiutil create -quiet -ov -volname "Vzor Tizen Installer" -srcfolder "$work/dmg" -format UDZO "out/Vzor-Tizen-Installer-mac-$name.dmg"
+      hdiutil create -quiet -ov -volname "Vzor Tizen Installer" -srcfolder "$work/dmg" -format UDZO "out/Vzor-Tizen-mac-$name.dmg"
       ;;
   esac
   rm -rf "$work"

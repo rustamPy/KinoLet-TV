@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>CFBundleName</key><string>Vzor Tizen Installer</string>
-  <key>CFBundleIdentifier</key><string>com.nanomolydev.vzor.tvinstaller</string>
+  <key>CFBundleIdentifier</key><string>com.rustampy.vzor-tizen.installer</string>
   <key>CFBundleExecutable</key><string>VzorInstaller</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>
