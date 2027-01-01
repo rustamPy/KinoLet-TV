@@ -33,13 +33,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<MediaItem> carousel = [];
   List<MediaItem> latest = [];
-  final rows = [
-    _Row('Популярные фильмы', '/collections/35-populjarnye-filmy/'),
-    _Row('Популярные сериалы', '/collections/2-populjarnye-serialy/'),
-    _Row('Новые сериалы', '/serialy/'),
-    _Row('Мультфильмы', '/multfilmy/'),
-    _Row('Аниме', '/anime/'),
-  ];
+  final rows = [for (final row in SiteClient.provider.rows) _Row(row.name, row.path)];
   /// The viewer's own shelves, and the titles put before the site's own at the top.
   final own = Suggestions();
   List<MediaItem> _first = [];
@@ -90,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<MediaItem> get _top => [..._first, ...carousel];
 
   void _restore() {
-    final j = DiskStore.load('home_flutter');
+    final j = DiskStore.load(SiteClient.provider.cacheKey('home_flutter'));
     if (j is! Map) return;
     List<MediaItem> list(Object? v) =>
         v is List ? v.whereType<Map>().map((m) => MediaItem.fromJson(m.cast<String, dynamic>())).toList() : [];
@@ -149,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else {
       _tries = 0;
     }
-    DiskStore.save('home_flutter', {
+    DiskStore.save(SiteClient.provider.cacheKey('home_flutter'), {
       'carousel': carousel.map((e) => e.toJson()).toList(),
       'latest': latest.map((e) => e.toJson()).toList(),
       'rows': {for (final r in rows) r.path: r.items.map((e) => e.toJson()).toList()},

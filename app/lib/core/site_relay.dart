@@ -8,6 +8,8 @@ import 'account.dart' show Supabase;
 import 'diag.dart';
 import 'library.dart' show DiskStore;
 import 'loopback.dart';
+import 'settings.dart';
+import 'providers/site_provider.dart';
 
 /// The film site through a server of ours outside Russia, when the site can't be reached straight.
 ///
@@ -173,7 +175,11 @@ r8+L
   Future<void> _check() async {
     _checked = DateTime.now();
     final started = DateTime.now();
-    final both = await Future.wait([_downloads(_siteProbe), _downloads(_cloudProbeUrl, headers: {'apikey': Supabase.defaultKey})]);
+    // The existing site relay only serves Kinogo. Rezka uses a direct connection.
+    final both = await Future.wait([
+      Settings.shared.site == SiteProvider.kinogo ? _downloads(_siteProbe) : Future.value(true),
+      _downloads(_cloudProbeUrl, headers: {'apikey': Supabase.defaultKey}),
+    ]);
     final direct = both[0], cloudDirect = both[1];
     var relay = false;
     if (!direct || !cloudDirect || _stalledLately) {

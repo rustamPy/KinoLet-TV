@@ -10,7 +10,7 @@ import 'art.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
-ImageProvider _net(String url) => NetworkImage(url, headers: url.startsWith(SiteClient.base) ? SiteClient.shared.imageHeaders : const {});
+ImageProvider _net(String url) => NetworkImage(url, headers: url.startsWith('${SiteClient.base}/') ? SiteClient.shared.imageHeaders : const {});
 
 /// A title's pictures in a row, each whole in its own shape; one opens over the whole screen. A
 /// picture takes its place once it has come: a trailer may have no such frame.

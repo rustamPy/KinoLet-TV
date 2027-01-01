@@ -110,7 +110,7 @@ class _NetImageState extends State<NetImage> {
       ImageProvider provider(String link) {
         // The site's cookies are for the site alone.
         final headers = SiteClient.shared.imageHeaders;
-        if (!link.startsWith(SiteClient.base)) headers.remove('Cookie');
+        if (!link.startsWith('${SiteClient.base}/')) headers.remove('Cookie');
         final net = NetworkImage(link, headers: headers);
         return px == null ? net : ResizeImage(net, width: px, height: px, policy: ResizeImagePolicy.fit, allowUpscaling: false);
       }

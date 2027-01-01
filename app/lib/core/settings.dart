@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'providers/site_provider.dart';
 
 /// Small user preferences.
 class Settings extends ChangeNotifier {
@@ -14,6 +15,16 @@ class Settings extends ChangeNotifier {
 
   /// null = pick automatically.
   Provider? provider;
+
+  // Keep one origin per process for the WebView pool, cookies and active screens.
+  SiteProvider site = SiteProvider.kinogo;
+  SiteProvider nextSite = SiteProvider.kinogo;
+
+  Future<void> setSite(SiteProvider? value) async {
+    if (value == null || !await _p!.setString('settings.site', value.id)) return;
+    nextSite = value;
+    notifyListeners();
+  }
   bool autoNext = true;
 
   /// How the picture sits on the screen (see VideoFit).
@@ -97,6 +108,7 @@ class Settings extends ChangeNotifier {
 
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
+    site = nextSite = SiteProvider.named(_p!.getString('settings.site'));
     provider = Provider.values.where((v) => v.name == _p!.getString('settings.provider')).firstOrNull;
     autoNext = _p!.getBool('settings.autoNext') ?? true;
     videoFit = VideoFit.values.where((v) => v.name == _p!.getString('settings.videoFit')).firstOrNull ?? VideoFit.safe;

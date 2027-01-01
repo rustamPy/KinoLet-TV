@@ -140,6 +140,7 @@ class _DetailScreenState extends State<DetailScreen> {
   int _streamsRun = 0;
 
   Future<void> _loadStreams(MediaDetail d) async {
+    if (d.players.any((p) => p.source == 'rezka')) return;
     final run = ++_streamsRun;
     setState(() {
       loadingStreams = true;
@@ -170,6 +171,11 @@ class _DetailScreenState extends State<DetailScreen> {
 
   /// The page's age mark (0: none or not loaded yet).
   int get _ageMark => detail?.age ?? 0;
+
+  Future<void> _openSitePlayer(PlayerTab tab) async {
+    if (!await ageCheck(context, _ageMark) || !mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => WebPlayerScreen(tab: tab)));
+  }
 
   Future<void> _play(Episode e) async {
     if (!await ageCheck(context, _ageMark) || !mounted) return;
@@ -472,6 +478,7 @@ class _DetailScreenState extends State<DetailScreen> {
   Widget _actions(MediaDetail? d) {
     final resume = _resumeEpisode;
     final pos = resume == null ? null : WatchHistory.shared.resume(url, resume.id);
+    final browser = WebPlayerScreen.supported ? d?.players.where((p) => p.source == 'rezka').firstOrNull : null;
     final label = loadingStreams
         ? 'Ищу видео…'
         : resume == null
@@ -483,7 +490,7 @@ class _DetailScreenState extends State<DetailScreen> {
                     : 'Смотреть ${resume.shortLabel}';
     // ACDN (Alloha) answers "not available in your region" everywhere, so it is not offered.
     final web = d?.players
-            .where((p) => p.source != 'collapse' && p.source != 'kinoton' && !'${p.name} ${p.source} ${p.url}'.toLowerCase().contains(RegExp('acdn|alloha')))
+            .where((p) => p.source != 'rezka' && p.source != 'collapse' && p.source != 'kinoton' && !'${p.name} ${p.source} ${p.url}'.toLowerCase().contains(RegExp('acdn|alloha')))
             .toList() ??
         <PlayerTab>[];
     final dl = content?.movie == null ? null : DownloadCenter.shared.item(url, content!.movie!.id);
@@ -500,7 +507,7 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
           ),
         );
-    if (Orientation2.tv && resume != null && !_playFocused) {
+    if (Orientation2.tv && (resume != null || browser != null) && !_playFocused) {
       _playFocused = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && FocusManager.instance.highlightMode == FocusHighlightMode.traditional) _playFocus.requestFocus();
@@ -511,11 +518,13 @@ class _DetailScreenState extends State<DetailScreen> {
       height: 48,
       child: FilledButton.icon(
         focusNode: _playFocus,
-        onPressed: resume == null ? null : () => _play(resume),
+        onPressed: browser != null
+            ? () => _openSitePlayer(browser)
+            : resume == null ? null : () => _play(resume),
         icon: loadingStreams
             ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: K.muted))
             : const Icon(CupertinoIcons.play_fill, size: 20),
-        label: Text(label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
+        label: Text(browser != null ? 'Открыть HDRezka' : label, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16)),
       ),
     );
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [

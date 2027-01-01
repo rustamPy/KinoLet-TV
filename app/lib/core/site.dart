@@ -13,6 +13,8 @@ import 'models.dart';
 import 'net.dart';
 import 'site_relay.dart';
 import 'parser.dart';
+import 'providers/site_provider.dart';
+import 'settings.dart';
 import 'posters.dart';
 import 'tizen.dart';
 import 'tizen_tabs.dart';
@@ -34,7 +36,8 @@ class Verification {
 class SiteClient {
   SiteClient._();
   static final shared = SiteClient._();
-  static const base = 'https://kinogo-films.vip';
+  static SiteProvider get provider => Settings.shared.site;
+  static String get base => provider.base;
 
   /// In-app web views (flutter_inappwebview) exist on all targets except Linux; there the site's
   /// pages go through vzor-web ([LinuxWeb]). Samsung TVs have them too, but only on the screen
@@ -45,7 +48,7 @@ class SiteClient {
   static bool get hasHiddenWebView => hasWebView && !Tizen.on;
 
   /// The site sorts by a cookie, and a Samsung TV's web view lets the app set none.
-  static bool get canSort => hasWebView && !Tizen.on;
+  static bool get canSort => provider.supportsSort && hasWebView && !Tizen.on;
 
   final verification = ValueNotifier<Verification?>(null);
 
@@ -236,7 +239,7 @@ class SiteClient {
       'User-Agent': userAgent,
       'Accept': 'text/html,application/xhtml+xml',
       'Accept-Language': 'ru-RU,ru;q=0.9',
-      if (cookieHeader.isNotEmpty) 'Cookie': cookieHeader,
+      if (url.startsWith('$base/') && cookieHeader.isNotEmpty) 'Cookie': cookieHeader,
     });
     if (SiteParser.isChallenge(r.body)) throw SiteError.challenge;
     if (r.status != 200) throw SiteError.blocked;
@@ -298,7 +301,7 @@ class SiteClient {
         Diag.log('site', 'page-again', {'path': Uri.parse(url).path, 'error': '$e'});
         text = await get();
       }
-      final data = SiteParser.parse(text, url);
+      final data = SiteProvider.forUrl(url).parse(text, url);
       Diag.log('site', 'page', {'path': Uri.parse(url).path, 'cards': data.cards.length, if (urgent) 'urgent': true, 'ms': Diag.ms(started)});
       // An empty page (the site under load, a page cut short) is not kept: it stood for 15 min.
       if (data.cards.isNotEmpty || data.detail != null) _cache[key] = (DateTime.now(), data);
@@ -318,7 +321,7 @@ class SiteClient {
   /// A section's page [n] in [sort] order. The rating orders leave out titles fewer than a
   /// thousand rated on KinoPoisk ([SectionPages] reads on when that leaves little).
   Future<PageData> category(String path, int n, {SiteSort sort = SiteSort.date}) async {
-    final url = '$base$path${n > 1 ? 'page/$n/' : ''}';
+    final url = provider.category(path, n);
     if (sort == SiteSort.date || !canSort) return page(url);
     final r = await _sorted(url, sort);
     if (!sort.byRating) return r;
@@ -357,8 +360,7 @@ class SiteClient {
     }
   }
 
-  Future<PageData> search(String query, int n) => page(
-      '$base/index.php?do=search&subaction=search&search_start=$n&full_search=0&result_from=${(n - 1) * 10 + 1}&story=${Uri.encodeQueryComponent(query)}');
+  Future<PageData> search(String query, int n) => page(provider.search(query, n));
 
   Future<MediaDetail> detail(String url, {bool quiet = false, bool urgent = false}) async {
     final d = (await page(url, quiet: quiet, urgent: urgent)).detail;
@@ -441,7 +443,7 @@ class _Loader {
   /// A small page of the site the tab rests on (Samsung TVs). From it a page's text is asked for
   /// alone: opened whole, each page ran its scripts and ads inside the app (the TV's browser lives
   /// in the app's own process) and held all four cores for 10 s on the home screen (01.01.2027).
-  static const _rest = '${SiteClient.base}/robots.txt';
+  static String get _rest => '${SiteClient.base}/robots.txt';
   bool _resting = false;
   int _texts = 0;
 

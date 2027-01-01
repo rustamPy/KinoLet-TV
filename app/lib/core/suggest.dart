@@ -26,7 +26,7 @@ class Suggestions {
   static Taste get _taste => Taste.read(Library.shared.entries.values, WatchHistory.shared.entries);
 
   void restore() {
-    final j = DiskStore.load('home_more');
+    final j = DiskStore.load(SiteClient.provider.cacheKey('home_more'));
     if (j is! Map || j['items'] is! List) return;
     _more = [for (final m in (j['items'] as List).whereType<Map>()) MediaItem.fromJson(m.cast<String, dynamic>())];
     _read = DateTime.fromMillisecondsSinceEpoch((j['read'] as num?)?.toInt() ?? 0);
@@ -73,12 +73,7 @@ class Suggestions {
   Future<bool> read({bool force = false}) async {
     final now = DateTime.now();
     if (!force && _more.isNotEmpty && now.difference(_read).inHours.abs() < 6) return false;
-    final paths = [
-      for (final n in ['', 'page/2/']) ...['/filmy/filmy-${now.year}/$n', '/filmy/filmy-${now.year - 1}/$n'],
-      for (final n in [2, 3]) '/collections/35-populjarnye-filmy/page/$n/',
-      '/collections/2-populjarnye-serialy/page/2/',
-      for (final g in _taste.top(3, _genres.keys)) _genres[g]!,
-    ];
+    final paths = SiteClient.provider.suggestions(now.year, _taste.top(3, _genres.keys).map((g) => _genres[g]!));
     final got = <String, MediaItem>{};
     for (final p in paths) {
       try {
@@ -92,7 +87,7 @@ class Suggestions {
     if (got.length < 20) return false;
     _more = got.values.toList();
     _read = now;
-    DiskStore.save('home_more', {'read': now.millisecondsSinceEpoch, 'items': [for (final m in _more) m.toJson()]});
+    DiskStore.save(SiteClient.provider.cacheKey('home_more'), {'read': now.millisecondsSinceEpoch, 'items': [for (final m in _more) m.toJson()]});
     return true;
   }
 }

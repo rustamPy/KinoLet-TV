@@ -3,7 +3,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../core/models.dart';
+import '../core/site.dart';
 import '../core/search.dart';
 import 'ai_screen.dart';
 import 'theme.dart';
@@ -18,7 +18,7 @@ class CatalogList extends StatelessWidget {
     return ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
-          for (final g in catalogGroups) ...[
+          for (final g in SiteClient.provider.groups) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
               child: Text(g.$1, style: K.shelf),

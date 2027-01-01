@@ -10,6 +10,7 @@ import 'age_gate.dart';
 import 'avatar.dart';
 import '../core/models.dart';
 import '../core/settings.dart';
+import '../core/providers/site_provider.dart';
 import '../core/transfer.dart';
 import '../core/updater.dart';
 import '../core/voice.dart';
@@ -276,6 +277,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerScreen()));
                   if (mounted) setState(() {});
                 },
+              ),
+            ]),
+            _section('Каталог', [
+              ListTile(
+                leading: _icon(CupertinoIcons.globe),
+                title: const Text('Источник каталога'),
+                subtitle: Text(st.site != st.nextSite
+                    ? 'Перезапустите приложение, чтобы сменить источник'
+                    : 'HDRezka (бета) открывает видео на сайте'),
+                trailing: DropdownButton<SiteProvider>(
+                  value: st.nextSite,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(value: SiteProvider.kinogo, child: Text('Kinogo')),
+                    DropdownMenuItem(value: SiteProvider.rezka, child: Text('HDRezka')),
+                  ],
+                  onChanged: st.setSite,
+                ),
               ),
             ]),
             _section('Плеер', [

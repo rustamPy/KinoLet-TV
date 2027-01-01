@@ -9,7 +9,7 @@ import 'posters.dart';
 class SiteParser {
   static bool isChallenge(String page) {
     final head = page.length > 4000 ? page.substring(0, 4000) : page;
-    if (RegExp(r'<title>\s*(Just a moment|Один момент|Attention Required|Checking your browser)', caseSensitive: false)
+    if (RegExp(r'<title>\s*(Just a moment|Один момент|Attention Required|Checking your browser|Проверяем, что вы не бот)', caseSensitive: false)
         .hasMatch(head)) {
       return true;
     }

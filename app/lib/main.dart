@@ -88,6 +88,7 @@ Future<void> main(List<String> args) async {
     return false;
   };
   await DiskStore.init();
+  await Settings.shared.load();
   // The film site through our relay where it is cut off (Russia), checked right away.
   HttpOverrides.global = RelayHttpOverrides();
   unawaited(SiteRelay.shared.ready());
@@ -99,7 +100,6 @@ Future<void> main(List<String> args) async {
   await DownloadCenter.shared.load();
   DownloadNote.init();
   await TransferServer.shared.init();
-  await Settings.shared.load();
   await Profile.shared.load(); // after Settings (the nick) and Account (the session)
   await Posters.load();
   DetailCache.load(); // titles seen before open at once; not waited for
