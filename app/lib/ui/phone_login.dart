@@ -7,9 +7,15 @@ import 'player_look.dart';
 /// The QR code beside the sign-in form of a TV ([form]). The page behind it is there only while
 /// this is on the screen.
 class PhoneLoginBeside extends StatefulWidget {
-  const PhoneLoginBeside({super.key, required this.form, this.start = PhoneLogin.start});
+  const PhoneLoginBeside({super.key, required this.form, this.shown = true});
   final Widget form;
-  final Future<PhoneLogin?> Function() start;
+
+  /// Not for a new account. The form stays the same one then, and the remote where it was in it.
+  final bool shown;
+
+  /// Another one in tests.
+  @visibleForTesting
+  static Future<PhoneLogin?> Function() login = PhoneLogin.start;
 
   @override
   State<PhoneLoginBeside> createState() => _PhoneLoginBesideState();
@@ -32,7 +38,7 @@ class _PhoneLoginBesideState extends State<PhoneLoginBeside> {
 
   Future<void> _open() async {
     final now = ++_try;
-    final l = await widget.start();
+    final l = await PhoneLoginBeside.login();
     if (!mounted || now != _try) {
       await l?.close();
       return;
@@ -54,7 +60,7 @@ class _PhoneLoginBesideState extends State<PhoneLoginBeside> {
 
   @override
   Widget build(BuildContext context) {
-    final code = _code;
+    final code = widget.shown ? _code : null;
     // No home network: the form alone, as before.
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       if (code != null) ...[

@@ -533,8 +533,8 @@ class _AccountScreenState extends State<AccountScreen> {
               OutlinedButton(onPressed: () => _go(false), child: const Text('Я нажал ссылку, войти')),
               TextButton(onPressed: a.resendCode, child: const Text('Отправить письмо ещё раз')),
               TextButton(onPressed: a.cancelPending, child: const Text('Другая почта')),
-            ] else if (Orientation2.tv && !creating)
-              PhoneLoginBeside(form: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _form(a)))
+            ] else if (Orientation2.tv)
+              PhoneLoginBeside(shown: !creating, form: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _form(a)))
             else
               ..._form(a),
           ]),

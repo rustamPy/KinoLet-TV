@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 import '../core/models.dart';
+import '../core/parser.dart';
+import '../core/providers/site_provider.dart';
 import '../core/site.dart';
 import 'widgets.dart' show AppColors;
 
@@ -75,10 +77,18 @@ class _VerificationScreenState extends State<VerificationScreen> {
     super.dispose();
   }
 
+  /// The site's own page is there: each site has its own look, so its titles are what tells.
+  bool _passed(String page) {
+    if (page.contains('dle-content')) return true;
+    if (SiteParser.isChallenge(page)) return false;
+    final p = SiteProvider.forUrl(widget.v.url).parse(page, widget.v.url);
+    return p.cards.isNotEmpty || p.detail != null;
+  }
+
   Future<void> _check(InAppWebViewController c) async {
     for (var i = 0; i < 120 && !done && mounted; i++) {
       final page = await c.evaluateJavascript(source: 'document.documentElement.outerHTML');
-      if (page is String && page.contains('dle-content')) {
+      if (page is String && _passed(page)) {
         done = true;
         widget.v.finish(page);
         return;

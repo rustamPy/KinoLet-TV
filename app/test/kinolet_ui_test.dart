@@ -12,10 +12,12 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vzor/core/detail_cache.dart';
 import 'package:vzor/core/library.dart';
+import 'package:vzor/core/phone_login.dart';
 import 'package:vzor/main.dart';
 import 'package:vzor/ui/detail.dart';
 import 'package:vzor/ui/home.dart';
 import 'package:vzor/ui/library_screen.dart';
+import 'package:vzor/ui/phone_login.dart';
 import 'package:vzor/ui/player_host.dart';
 import 'package:vzor/ui/player_look.dart' show PlayerLook;
 import 'package:vzor/ui/rail.dart';
@@ -326,6 +328,36 @@ void main() {
     expect(find.byType(SettingsScreen), findsOneWidget);
     await t.remote([down, down]);
     await t.shot('tv-settings');
+    await t.back();
+    expect(find.byType(TvHome), findsOneWidget);
+    await t.close();
+  });
+
+  _walk('signing in on a TV: the code beside the form, the remote in the form', (t) async {
+    await t.open();
+    final l = await t.runAsync(() => PhoneLogin.start(at: InternetAddress.loopbackIPv4));
+    PhoneLoginBeside.login = () async => l;
+    addTearDown(() => PhoneLoginBeside.login = PhoneLogin.start);
+    Navigator.of(t.element(find.byType(TvHome))).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen()));
+    await t.settle();
+    final qr = find.byWidgetPredicate((w) => w is CustomPaint && w.painter is QrPainter);
+    expect(l, isNotNull);
+    final code = t.getRect(qr), mail = t.getRect(find.byType(TextField).first);
+    expect(code.right, lessThan(mail.left));
+    expect(code.bottom, lessThan(t.view.physicalSize.height / t.view.devicePixelRatio), reason: 'whole on the screen');
+    await t.shot('tv-sign-in');
+    // The form is as before: down to its buttons, OK opens the new account's, where the code is not.
+    FocusNode? last;
+    for (var i = 0; i < 8 && FocusManager.instance.primaryFocus != last; i++) {
+      last = FocusManager.instance.primaryFocus;
+      await t.remote([down], then: 300);
+    }
+    await t.remote([ok]);
+    expect(find.text('Год рождения'), findsOneWidget);
+    expect(qr, findsNothing);
+    expect(find.descendant(of: find.byWidget(FocusManager.instance.primaryFocus!.context!.widget), matching: find.text('У меня уже есть аккаунт')), findsOneWidget,
+        reason: 'the remote stays on its button');
+    await t.shot('tv-sign-up');
     await t.back();
     expect(find.byType(TvHome), findsOneWidget);
     await t.close();
