@@ -1,2 +1,6 @@
 .research/
 .commitmsg
+.claude/worktrees/
+.claude/settings.local.json
+tool/sign/bin/
+tool/sign/obj/
