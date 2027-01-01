@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/line_meter.dart';
+import 'package:kinolet/core/line_meter.dart';
 
 void main() {
   final t = DateTime(2026);

@@ -5,12 +5,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vzor/core/account.dart';
-import 'package:vzor/core/library.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/people.dart';
-import 'package:vzor/core/profile.dart';
-import 'package:vzor/core/settings.dart';
+import 'package:kinolet/core/account.dart';
+import 'package:kinolet/core/library.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/people.dart';
+import 'package:kinolet/core/profile.dart';
+import 'package:kinolet/core/settings.dart';
 
 class _Paths extends PathProviderPlatform {
   _Paths(this.dir);
@@ -42,7 +42,7 @@ void main() {
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     HttpOverrides.global = null;
-    dir = Directory.systemTemp.createTempSync('vzor-people');
+    dir = Directory.systemTemp.createTempSync('kinolet-people');
     PathProviderPlatform.instance = _Paths(dir.path);
     SharedPreferences.setMockInitialValues({'settings.nick': 'Папа', 'profile.avatar': 'p:1:1'});
     await DiskStore.init();

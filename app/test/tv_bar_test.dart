@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/ui/tv_bar.dart';
+import 'package:kinolet/ui/tv_bar.dart';
 
 void main() {
   test('presses in a row go further', () {

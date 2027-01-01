@@ -90,7 +90,7 @@ class Links {
         await dir.create(recursive: true);
         await File('${dir.path}/vzor-link.desktop').writeAsString('''[Desktop Entry]
 Type=Application
-Name=Vzor
+Name=Kinolet
 Exec="$exe" %u
 NoDisplay=true
 MimeType=x-scheme-handler/vzor;

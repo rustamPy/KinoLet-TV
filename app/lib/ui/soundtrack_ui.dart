@@ -147,14 +147,14 @@ class _SoundtrackSheetState extends State<_SoundtrackSheet> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text), action: action));
   }
 
-  /// Where tracks are saved: Music/Vzor on Android, Downloads on Windows and Linux, the app's own
-  /// folder on Mac (its sandbox has no other) and iPhone (seen in Files, "On iPhone → Vzor").
+  /// Where tracks are saved: Music/Kinolet on Android, Downloads on Windows and Linux, the app's own
+  /// folder on Mac (its sandbox has no other) and iPhone (seen in Files, "On iPhone → Kinolet").
   Future<Directory> _musicDir() async {
     if (Platform.isAndroid) {
-      final shared = Directory('/storage/emulated/0/Music/Vzor');
+      final shared = Directory('/storage/emulated/0/Music/Kinolet');
       try {
         await shared.create(recursive: true);
-        final probe = File('${shared.path}/.vzor');
+        final probe = File('${shared.path}/.kinolet');
         await probe.writeAsString('');
         await probe.delete();
         return shared;
@@ -165,7 +165,7 @@ class _SoundtrackSheetState extends State<_SoundtrackSheet> {
     }
     if (Platform.isWindows || Platform.isLinux) {
       final d = await getDownloadsDirectory();
-      if (d != null) return Directory('${d.path}/Vzor');
+      if (d != null) return Directory('${d.path}/Kinolet');
     }
     final d = await getApplicationDocumentsDirectory();
     return Directory('${d.path}/Music');

@@ -1,9 +1,9 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/alloha.dart';
-import 'package:vzor/core/streams.dart';
-import 'package:vzor/core/ts_join.dart';
+import 'package:kinolet/core/alloha.dart';
+import 'package:kinolet/core/streams.dart';
+import 'package:kinolet/core/ts_join.dart';
 
 Uint8List _packet(int pid, List<int> body) => Uint8List(188)
   ..fillRange(0, 188, 0xff)

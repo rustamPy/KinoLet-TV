@@ -157,7 +157,7 @@ label{display:block;margin:0 0 16px;color:#a5a9b4;font-size:15px}input{display:b
 input:focus{outline:2px solid #f5b041;border-color:transparent}button{width:100%;padding:15px;font-size:18px;font-weight:700;color:#14100a;background:#f5b041;border:0;border-radius:12px}
 button:disabled{opacity:.55}#say{min-height:26px;margin:16px 0 0;color:#ff8a80}#done{display:none}.ok #form{display:none}.ok #done{display:block}
 </style></head><body><main>
-<div id="form"><h1>Вход на телевизоре</h1><p>Введи почту и пароль от аккаунта Vzor. Телевизор войдёт сам.</p>
+<div id="form"><h1>Вход на телевизоре</h1><p>Введи почту и пароль от своего аккаунта. Телевизор войдёт сам.</p>
 <form><label>Почта<input id="e" type="email" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
 <label>Пароль<input id="p" type="password" autocomplete="current-password" required></label>
 <button id="go">Войти</button></form><div id="say" role="alert"></div></div>

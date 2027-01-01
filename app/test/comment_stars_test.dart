@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/comments.dart';
+import 'package:kinolet/core/comments.dart';
 
 void main() {
   test("the author's stars come with a comment, none from an older server", () {

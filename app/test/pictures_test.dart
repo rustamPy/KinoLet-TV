@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/pictures.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/pictures.dart';
 
 void main() {
   Map<String, dynamic> t(String id, int y, String q) => {'id': id, 'y': y, 'qid': q, 'i': {'imageUrl': 'https://m.media-amazon.com/images/M/a._V1_.jpg'}};

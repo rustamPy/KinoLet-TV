@@ -164,7 +164,7 @@ class TransferServer extends ChangeNotifier {
 
   bool scanning = false;
 
-  /// Finds Vzor on the same local network without the cloud: works on a hotspot without internet,
+  /// Finds Kinolet on the same local network without the cloud: works on a hotspot without internet,
   /// a home router, a cable, whatever connects the devices. Probes every address of each local /24.
   Future<void> scan() async {
     if (scanning) return;
@@ -376,7 +376,7 @@ class TransferServer extends ChangeNotifier {
       })));
       final resp = await req.close().timeout(const Duration(seconds: 10));
       await resp.drain<void>();
-      if (resp.statusCode != 200) throw Exception('Другое устройство не приняло запрос. Открой на нём Vzor.');
+      if (resp.statusCode != 200) throw Exception('Другое устройство не приняло запрос. Открой на нём Kinolet.');
     } finally {
       client.close();
     }

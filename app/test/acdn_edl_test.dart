@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/media_proxy.dart';
+import 'package:kinolet/core/media_proxy.dart';
 
 void main() {
   test('an fMP4 HLS list becomes an mpv EDL of its pieces with the init piece', () {

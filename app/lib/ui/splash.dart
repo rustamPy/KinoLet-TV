@@ -3,12 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import 'theme.dart';
 import 'widgets.dart';
 
-/// The opening animation over the app at launch: a whole "play" triangle pops up and is pressed
-/// like a button, and the press itself knocks out the small triangle cut out of the Vzor mark,
-/// which falls away. What is left is the "V": it moves aside while "zor" writes itself next to it (the logo of brand/vzor-logo.svg), a glint
-/// runs across, and the view flies through it into the app (already loading underneath).
+/// The opening animation over the app at launch: the frames of a film strip drop into a column, a
+/// paper plane flies up to them, and together they are the "K" of brand/kinolet-mark.svg. It moves
+/// aside, the name is written next to it, a glint runs across, and the view flies through it into
+/// the app (already loading underneath).
 /// Plays once per launch, 2 s; only the end with reduced motion.
 class Splash extends StatefulWidget {
   const Splash({super.key});
@@ -58,13 +59,8 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
         animation: _c,
         builder: (context, _) {
           final t = _c.value * _total;
-          final appear = _in(t, 0, 260, Curves.easeOutBack);
-          // Pressed like a button: in, then back with a bounce, and that knocks the piece out.
-          final press = _in(t, 280, 360, Curves.easeOut) * (1 - _in(t, 360, 520, Curves.easeOutBack));
-          // The mark jolts a little as the piece goes.
-          final recoil = sin(pi * _in(t, 360, 560)) * 0.04;
           final exit = _in(t, 1700, 2000, Curves.easeInCubic);
-          final scale = (0.6 + 0.4 * appear - 0.14 * press + recoil) * (1 + 9 * exit);
+          final scale = 1 + 9 * exit;
           final width = min(MediaQuery.sizeOf(context).width * 0.62, 380.0);
           return Container(
             color: AppColors.bg.withValues(alpha: 1 - _in(t, 1730, 2000, Curves.easeOut)),
@@ -76,12 +72,11 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                 child: CustomPaint(
                   size: Size(width, width * _LogoPainter.box.height / _LogoPainter.box.width),
                   painter: _LogoPainter(
-                    press: press,
-                    fall: _in(t, 320, 950),
-                    slide: _in(t, 780, 1180, Curves.easeInOutCubic),
-                    write: _in(t, 860, 1420, Curves.easeInOut),
-                    glow: _in(t, 950, 1300) - 0.6 * _in(t, 1300, 1700),
-                    sheen: t < 1330 || t > 1730 ? null : _in(t, 1330, 1730, Curves.easeInOut),
+                    frames: _in(t, 0, 520),
+                    flight: _in(t, 260, 860, Curves.easeOutCubic),
+                    slide: _in(t, 840, 1170, Curves.easeInOutCubic),
+                    write: _in(t, 1170, 1480, Curves.easeInOut),
+                    sheen: t < 1400 || t > 1740 ? null : _in(t, 1400, 1740, Curves.easeInOut),
                   ),
                 ),
               ),
@@ -93,14 +88,14 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
   }
 }
 
-/// The Vzor mark (brand/vzor-mark.svg), [size] high, with "TIZEN" under it: larger than in the file,
-/// where it would be 4 px high in the side menu.
-class VzorMark extends StatelessWidget {
-  const VzorMark({super.key, this.size = 40});
+/// The mark (brand/kinolet-mark.svg), [size] high.
+class KinoletMark extends StatelessWidget {
+  const KinoletMark({super.key, this.size = 40});
   final double size;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(size: Size(size, size * 1.38), painter: const _MarkPainter());
+  Widget build(BuildContext context) => CustomPaint(
+      size: Size(size * _Mark.size.width / _Mark.size.height, size), painter: const _MarkPainter());
 }
 
 class _MarkPainter extends CustomPainter {
@@ -108,219 +103,104 @@ class _MarkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // The mark with its round edges fills 300..856 by 202..822 of the logo's units.
-    final k = size.width / 620;
-    const word = _LogoPainter._tizenBox;
-    final w = size.width * 1.1 / word.width;
-    canvas.save();
-    canvas.translate((size.width - word.width * w) / 2, size.height - word.height * w);
-    canvas.scale(w);
-    canvas.translate(-word.left, -word.top);
-    canvas.drawPath(_LogoPainter._tizen, Paint()..color = _LogoPainter._paper);
-    canvas.restore();
-    canvas.translate((size.width - 556 * k) / 2, 0);
-    canvas.scale(k);
-    canvas.translate(-300, -202);
-    final paint = Paint()
-      ..shader = ui.Gradient.linear(
-          const Offset(272, 174), const Offset(884, 850), const [_LogoPainter._from, _LogoPainter._to]);
-    canvas.drawPath(_LogoPainter._mark, paint);
-    canvas.drawPath(
-      _LogoPainter._mark,
-      paint
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 56
-        ..strokeJoin = StrokeJoin.round,
-    );
+    canvas.scale(size.height / _Mark.size.height);
+    _Mark.strip(canvas);
+    _Mark.plane(canvas);
   }
 
   @override
   bool shouldRepaint(_MarkPainter old) => false;
 }
 
-/// The logo of brand/vzor-logo.svg in its own units: the mark (a play triangle with a smaller
-/// triangle cut out of its top edge, here drawn too so it can break off) and "zor" in strokes.
+/// The "K" in the units of brand/kinolet-mark.svg: four frames of film and a paper plane.
+abstract final class _Mark {
+  static const size = Size(560, 600);
+  static const _light = Color(0xFFFFE3A6), _mid = Color(0xFFF0902E), _dark = Color(0xFFB5501C);
+  static final _top = Path()..addPolygon(const [Offset(186, 289), Offset(542, 18), Offset(388, 289)], true);
+  static final _low = Path()..addPolygon(const [Offset(186, 311), Offset(388, 311), Offset(542, 582)], true);
+
+  /// [t]: the frames fall into place one after another, 1 when all stand.
+  static void strip(Canvas canvas, [double t = 1]) {
+    for (var i = 0; i < 4; i++) {
+      // The lowest first.
+      final own = Curves.easeOutBack.transform((t * 2 - (3 - i) / 3).clamp(0.0, 1.0));
+      if (own <= 0) continue;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(0, i * 156 - 260 * (1 - own), 132, 132), const Radius.circular(30)),
+        Paint()..color = K.screen.withValues(alpha: own.clamp(0.0, 1.0)),
+      );
+    }
+  }
+
+  static void plane(Canvas canvas) {
+    for (final (path, to, colors) in [
+      (_top, const Offset(542, 18), const [_mid, _light]),
+      (_low, const Offset(542, 582), const [_dark, _mid]),
+    ]) {
+      final paint = Paint()..shader = ui.Gradient.linear(const Offset(186, 300), to, colors);
+      canvas.drawPath(path, paint);
+      canvas.drawPath(
+        path,
+        paint
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 36
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+  }
+}
+
+/// The logo of brand/kinolet-logo.svg: the mark and the name beside it.
 class _LogoPainter extends CustomPainter {
   _LogoPainter({
-    required this.press,
-    required this.fall,
+    required this.frames,
+    required this.flight,
     required this.slide,
     required this.write,
-    required this.glow,
     required this.sheen,
   });
-  final double press, fall, slide, write, glow;
+  final double frames, flight, slide, write;
   final double? sheen;
 
-  /// What the logo covers, strokes included.
-  static const box = Rect.fromLTRB(60, 80, 1028, 418);
+  static const box = Rect.fromLTRB(0, 0, 1149, 300);
 
-  /// The mark's middle; until "zor" comes it stands in the middle of [box], this much bigger.
-  static const _markMid = Offset(213, 249);
-  static const _alone = 1.6;
+  /// Until the name comes the mark stands in the middle of [box], this much bigger.
+  static const _alone = 1.35;
 
-  static const _from = Color(0xFFFF9A3D), _to = Color(0xFFFF4A1C);
-  static final _mark = Path()
-    ..moveTo(328, 230)
-    ..lineTo(449, 298)
-    ..lineTo(449, 602)
-    ..lineTo(718, 450)
-    ..lineTo(828, 512)
-    ..lineTo(328, 794)
-    ..close();
-  static final _play = Path()
-    ..moveTo(328, 230)
-    ..lineTo(828, 512)
-    ..lineTo(328, 794)
-    ..close();
-
-  /// "TIZEN" under the mark, as in brand/vzor-icon.svg (the mark's units).
-  static const _tizenBox = Rect.fromLTRB(346.5, 870.1, 666.5, 943);
-  static final _tizen = Path()
-    ..addPolygon(const [Offset(346.5, 884.3), Offset(346.5, 870.1), Offset(413.7, 870.1), Offset(413.7, 884.3), Offset(389.5, 884.3), Offset(389.5, 943), Offset(370.7, 943), Offset(370.7, 884.3)], true)
-    ..addPolygon(const [Offset(423.2, 943), Offset(423.2, 870.1), Offset(442, 870.1), Offset(442, 943)], true)
-    ..addPolygon(const [Offset(456.6, 884.3), Offset(456.6, 870.1), Offset(517.9, 870.1), Offset(517.9, 881.5), Offset(478.8, 928.8), Offset(519, 928.8), Offset(519, 943), Offset(455.5, 943), Offset(455.5, 931.6), Offset(494.6, 884.3)], true)
-    ..addPolygon(const [Offset(533.2, 943), Offset(533.2, 870.1), Offset(583.9, 870.1), Offset(583.9, 884.3), Offset(552, 884.3), Offset(552, 897.9), Offset(582, 897.9), Offset(582, 912.1), Offset(552, 912.1), Offset(552, 928.8), Offset(585, 928.8), Offset(585, 943)], true)
-    ..addPolygon(const [Offset(601.2, 943), Offset(601.2, 870.1), Offset(622.2, 870.1), Offset(648.7, 920.1), Offset(648.7, 870.1), Offset(666.5, 870.1), Offset(666.5, 943), Offset(645.5, 943), Offset(619, 893), Offset(619, 943)], true);
-  static const _paper = Color(0xFFF4F1EC);
-
-  /// The cut-out as it looks next to the mark (whose outline is rounded 28 out): the triangle's
-  /// inner sides moved in by 28, its outer side out by 28, so the two together make a whole play.
-  static const _p1 = Offset(477, 554), _p2 = Offset(477, 281.6), _p3 = Offset(718.2, 417.7);
-  static final _piece = Path()
-    ..moveTo(_p1.dx, _p1.dy)
-    ..lineTo(_p2.dx, _p2.dy)
-    ..lineTo(_p3.dx, _p3.dy)
-    ..close();
-  static final _pieceMid = Offset((_p1.dx + _p2.dx + _p3.dx) / 3, (_p1.dy + _p2.dy + _p3.dy) / 3);
-
-  /// "zor" is drawn this much smaller than in the logo file, standing on the same line.
-  static const _zorScale = 0.72;
-  static const _zorFoot = Offset(391, 399);
-
-  /// "zor" in the order a hand writes it.
-  static final _zor = Path()
-    ..moveTo(420, 110)
-    ..lineTo(620, 110)
-    ..lineTo(420, 370)
-    ..lineTo(620, 370)
-    ..addRRect(RRect.fromLTRBR(720, 110, 956, 370, const Radius.circular(118)))
-    ..moveTo(1056, 370)
-    ..lineTo(1056, 110)
-    ..lineTo(1168, 110)
-    ..arcToPoint(const Offset(1168, 250), radius: const Radius.circular(70))
-    ..lineTo(1056, 250)
-    ..moveTo(1158, 250)
-    ..lineTo(1246, 370);
-  static final _zorParts = _zor.computeMetrics().toList();
-  static final _zorLength = _zorParts.fold<double>(0, (a, m) => a + m.length);
+  static final _name = TextPainter(
+    text: TextSpan(text: 'Kinolet', style: K.hero.copyWith(fontSize: 300, height: 1, letterSpacing: 3)),
+    textDirection: TextDirection.ltr,
+  )..layout();
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.scale(size.width / box.width);
-    canvas.translate(-box.left, -box.top);
-    // Alone and bigger in the middle at first, then aside to make room for "zor".
-    final k = _alone + (1 - _alone) * slide;
-    final c = box.center;
-    canvas.translate(c.dx, c.dy);
-    canvas.scale(k);
-    canvas.translate(-c.dx, -c.dy);
-    canvas.translate((c.dx - _markMid.dx) * (1 - slide), 0);
-
-    final shader = ui.Gradient.linear(const Offset(272, 174), const Offset(884, 850), const [_from, _to]);
-    void inMark(void Function() draw) {
-      canvas.save();
-      canvas.translate(60, 80);
-      canvas.scale(0.5);
-      canvas.translate(-272, -174);
-      draw();
-      canvas.restore();
-    }
-
-    if (glow > 0) {
-      inMark(() => canvas.drawPath(
-            _mark,
-            Paint()
-              ..color = _to.withValues(alpha: 0.55 * glow)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 90
-              ..strokeJoin = StrokeJoin.round
-              ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 70),
-          ));
-    }
-
-    // Whole until the piece goes: one play triangle, no seams.
-    final whole = fall == 0;
-    final area = box.inflate(200);
-    if (!whole && fall < 1) {
-      inMark(() {
-        // The piece, knocked out by the press: up and to the right, clear of the mark, then down past
-        // its side, turning over (behind the mark, never on top of it); solid all the way.
-        final g = Curves.easeIn.transform(fall);
-        canvas.save();
-        final out = 1 - (1 - fall) * (1 - fall);
-        canvas.translate(_pieceMid.dx + 700 * out, _pieceMid.dy + 1300 * g * g - 150 * sin(pi * min(fall * 1.3, 1)));
-        canvas.rotate(1.6 * g);
-        canvas.translate(-_pieceMid.dx, -_pieceMid.dy);
-        final paint = Paint()
-          ..shader = shader
-          ..color = Colors.white.withValues(alpha: 1 - ((fall - 0.8) / 0.2).clamp(0.0, 1.0));
-        canvas.drawPath(_piece, paint);
-        canvas.drawPath(
-          _piece,
-          paint
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 8
-            ..strokeJoin = StrokeJoin.round,
-        );
-        canvas.restore();
-      });
-    }
+    final area = box.inflate(1200);
     canvas.saveLayer(area, Paint());
-    inMark(() {
-      final shape = whole ? _play : _mark;
-      canvas.drawPath(shape, Paint()..shader = shader);
-      canvas.drawPath(
-        shape,
-        Paint()
-          ..shader = shader
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 56
-          ..strokeJoin = StrokeJoin.round,
-      );
-    });
-    if (write > 0) {
-      final pen = Paint()
-        ..color = Colors.white
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 58
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round;
+
+    canvas.save();
+    final k = _alone + (1 - _alone) * slide;
+    canvas.translate((box.width / 2 - 140 * k) * (1 - slide), 150 * (1 - k));
+    canvas.scale(k * .5);
+    _Mark.strip(canvas, frames);
+    if (flight > 0) {
+      // In from the right on a curve, turning level as it arrives.
+      final left = 1 - flight;
       canvas.save();
-      canvas.translate(_zorFoot.dx, _zorFoot.dy);
-      canvas.scale(_zorScale);
-      canvas.translate(-_zorFoot.dx, -_zorFoot.dy);
-      var left = _zorLength * write;
-      for (final m in _zorParts) {
-        if (left <= 0) break;
-        canvas.drawPath(m.extractPath(0, min(left, m.length)), pen);
-        left -= m.length;
-      }
-      canvas.restore();
-      // Its place and size in brand/vzor-logo.svg.
-      canvas.save();
-      canvas.translate(140.2, 420.2);
-      canvas.scale(146 / _tizenBox.width);
-      canvas.translate(-_tizenBox.left, -_tizenBox.top);
-      canvas.drawPath(_tizen, Paint()..color = _paper.withValues(alpha: ((write - 0.5) * 2).clamp(0.0, 1.0)));
+      canvas.translate(186 + 1500 * left, 300 - 520 * sin(pi * left * .8));
+      canvas.rotate(-.7 * left);
+      canvas.translate(-186, -300);
+      _Mark.plane(canvas);
       canvas.restore();
     }
-    if (press > 0) {
-      // A pressed button goes a shade darker.
-      canvas.drawRect(area, Paint()
-        ..blendMode = BlendMode.srcATop
-        ..color = Colors.black.withValues(alpha: 0.12 * press));
+    canvas.restore();
+
+    if (write > 0) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(300, -100, 860 * write, 500));
+      _name.paint(canvas, Offset(314, 252 - _name.computeDistanceToActualBaseline(TextBaseline.alphabetic)));
+      canvas.restore();
     }
     final s = sheen;
     if (s != null) {
@@ -339,12 +219,10 @@ class _LogoPainter extends CustomPainter {
       );
     }
     canvas.restore();
-
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_LogoPainter o) =>
-      o.press != press ||
-      o.fall != fall || o.slide != slide || o.write != write || o.glow != glow || o.sheen != sheen;
+      o.frames != frames || o.flight != flight || o.slide != slide || o.write != write || o.sheen != sheen;
 }

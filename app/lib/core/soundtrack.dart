@@ -57,7 +57,7 @@ class Soundtrack {
     return found;
   }
 
-  static const _ua = {'User-Agent': 'VzorApp/2 (soundtracks)'};
+  static const _ua = {'User-Agent': 'KinoletApp/2 (soundtracks)'};
 
   static Future<dynamic> _json(String url) async {
     final r = await Net.get(url, headers: _ua);

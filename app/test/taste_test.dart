@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/library.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/taste.dart';
+import 'package:kinolet/core/library.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/taste.dart';
 
 MediaItem film(String title, String genre, {String year = '2020', String kp = '7.0'}) =>
     MediaItem(url: 'https://x.test/$title', title: title, genre: genre, year: year, kp: kp);
@@ -75,15 +75,15 @@ void main() {
     expect(l.map(kind), isNot(contains('Слёзы')));
   });
 
-  // VZOR_HOME=folder with home_flutter.json, library.json and details.json: shows what would be chosen.
-  final real = Platform.environment['VZOR_HOME'];
+  // KINOLET_HOME=folder with home_flutter.json, library.json and details.json: shows what would be chosen.
+  final real = Platform.environment['KINOLET_HOME'];
   test('on real lists', () {
     dynamic j(String n) => jsonDecode(File('$real/$n').readAsStringSync());
     MediaItem item(Object? m) => MediaItem.fromJson((m! as Map).cast<String, dynamic>());
-    final h = j('Vzor/home_flutter.json') as Map, d = j('details.json') as Map;
+    final h = j('Kinolet/home_flutter.json') as Map, d = j('details.json') as Map;
     final all = [...h['latest'] as List, for (final r in (h['rows'] as Map).values) ...r as List, ...h['carousel'] as List].map(item).toList();
-    final t = Taste.read([for (final e in (j('Vzor/library.json') as Map).values) LibraryEntry.fromJson(e)!],
-        [for (final e in j('Vzor/history2.json') as List) WatchEntry.fromJson(e)!]);
+    final t = Taste.read([for (final e in (j('Kinolet/library.json') as Map).values) LibraryEntry.fromJson(e)!],
+        [for (final e in j('Kinolet/history2.json') as List) WatchEntry.fromJson(e)!]);
     List<MediaItem> near(String u) => [for (final r in (d[u]?['related'] as List? ?? [])) item(r)];
     void show(String n, List<MediaItem> l) => stdout.writeln('$n\n${[for (final m in l.take(10)) '   ${m.title} · ${m.year} · ${m.genre} · ${m.kp}'].join('\n')}');
     stdout.writeln('LIKED ${[for (final l in t.liked.take(8)) '${l.media.title} ${l.weight.toStringAsFixed(1)}']}');

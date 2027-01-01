@@ -4,8 +4,8 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/align_math.dart';
-import 'package:vzor/core/aligner.dart';
+import 'package:kinolet/core/align_math.dart';
+import 'package:kinolet/core/aligner.dart';
 
 /// Film-like sound at 8 kHz: phrases and music swells of random loudness.
 Float64List track(int secs, int seed) {

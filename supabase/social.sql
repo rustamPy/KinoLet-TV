@@ -1,4 +1,4 @@
--- Vzor: profiles (nick and picture others see) and comments under titles.
+-- Kinolet: profiles (nick and picture others see) and comments under titles.
 -- Supabase → SQL Editor → paste this file → Run. Safe to run again.
 
 -- Profiles ------------------------------------------------------------------------------------

@@ -38,7 +38,7 @@ class Voice extends ChangeNotifier {
     party.addListener(() {
       if (!party.active && on) stop();
       // Just got into a room: voice first, the video can load while you talk.
-      if (party.active && !_wasActive && Settings.shared.voiceOnJoin && Platform.environment['VZOR_AUTOTEST'] == null) start();
+      if (party.active && !_wasActive && Settings.shared.voiceOnJoin && Platform.environment['KINOLET_AUTOTEST'] == null) start();
       _wasActive = party.active;
     });
   }
@@ -51,7 +51,7 @@ class Voice extends ChangeNotifier {
     if (Tizen.on) available = false; // no WebRTC in the Samsung build
     if (!Platform.isAndroid) return;
     try {
-      available = await const MethodChannel('vzor/app').invokeMethod<bool>('hasVoice') ?? true;
+      available = await const MethodChannel('kinolet/app').invokeMethod<bool>('hasVoice') ?? true;
     } catch (_) {
       // An older app without that answer has it.
     }

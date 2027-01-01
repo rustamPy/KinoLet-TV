@@ -1,6 +1,6 @@
-# Vzor Tizen Installer (installer/) for Mac and Windows, as files to download from the run. Nothing is
+# Kinolet Installer (installer/) for Mac and Windows, as files to download from the run. Nothing is
 # published. Run: gh workflow run installer.yml [--ref branch]
-name: Vzor Tizen Installer build
+name: Kinolet Installer build
 
 on:
   workflow_dispatch:
@@ -19,6 +19,6 @@ jobs:
       - run: installer/build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: vzor-installer
+          name: kinolet-installer
           path: installer/out/*
           if-no-files-found: error

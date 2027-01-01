@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/kinoton_line.dart';
+import 'package:kinolet/core/kinoton_line.dart';
 
 void main() {
   test('a file is read whole though most connections are never answered', () async {

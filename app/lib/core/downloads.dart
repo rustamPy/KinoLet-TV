@@ -309,7 +309,7 @@ class DownloadCenter extends ChangeNotifier {
 
   void _pump() {
     // Two self-check copies (AutoTest) share these downloads: neither starts any.
-    if (Platform.environment['VZOR_AUTOTEST'] != null) return;
+    if (Platform.environment['KINOLET_AUTOTEST'] != null) return;
     for (final i in items) {
       if (_running.length >= maxParallel) break;
       if (i.state != DownloadState.queued || _running.containsKey(i.id)) continue;

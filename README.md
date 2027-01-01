@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="brand/vzor-icon.png" width="112" alt="Vzor">
+  <img src="brand/kinolet-icon.png" width="112" alt="Kinolet">
 </p>
 
-<h1 align="center">Vzor Tizen</h1>
+<h1 align="center">Kinolet (Кинолёт)</h1>
 
 <p align="center">
   Фильмы, сериалы, мультфильмы и аниме на телевизорах Samsung.<br>
@@ -30,7 +30,7 @@
 curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.sh | sh
 ```
 
-Перетащи **Vzor Tizen Installer** в папку Applications и запусти его оттуда.
+Перетащи **Kinolet Installer** в папку Applications и запусти его оттуда.
 
 # Windows
 
@@ -45,9 +45,9 @@ irm https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.ps1 
 # Дальше в установщике
 
 1. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
-2. Нажми «Установить Vzor Tizen» и войди в Samsung на открывшейся странице. Остальное программа сделает сама.
+2. Нажми «Установить Kinolet» и войди в Samsung на открывшейся странице. Остальное программа сделает сама.
 
-Без команды: [Mac с чипом Apple](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-apple.dmg) · [Mac с Intel](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-intel.dmg) · [Windows 10 и 11](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-windows.exe)
+Без команды: [Mac с чипом Apple](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-mac-apple.dmg) · [Mac с Intel](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-mac-intel.dmg) · [Windows 10 и 11](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-windows.exe)
 
 Чтобы обновить приложение, открой установщик ещё раз.
 
@@ -90,10 +90,10 @@ flutter-tizen build tpk --device-profile tv --release
 # ENGLISH
 
 <p align="center">
-  <img src="brand/vzor-icon.png" width="112" alt="Vzor">
+  <img src="brand/kinolet-icon.png" width="112" alt="Kinolet">
 </p>
 
-<h1 align="center">Vzor Tizen</h1>
+<h1 align="center">Kinolet (Кинолёт)</h1>
 
 <p align="center">
   Movies, TV shows, cartoons, and anime on Samsung Smart TVs.<br>
@@ -121,7 +121,7 @@ Open Terminal, paste the following command, and press Enter:
 curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.sh | sh
 ```
 
-Drag **Vzor Tizen Installer** into the Applications folder and launch it from there.
+Drag **Kinolet Installer** into the Applications folder and launch it from there.
 
 # Windows
 
@@ -136,9 +136,9 @@ The installer will download and launch automatically.
 # Using the installer
 
 1. The installer will detect your TV and guide you through enabling Developer Mode.
-2. Click "Install Vzor Tizen" and sign in to your Samsung account on the page that opens. The installer will take care of the rest.
+2. Click "Install Kinolet" and sign in to your Samsung account on the page that opens. The installer will take care of the rest.
 
-Direct downloads: [Mac with Apple Silicon](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-apple.dmg) · [Intel Mac](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-intel.dmg) · [Windows 10 and 11](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-windows.exe)
+Direct downloads: [Mac with Apple Silicon](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-mac-apple.dmg) · [Intel Mac](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-mac-intel.dmg) · [Windows 10 and 11](https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Kinolet-windows.exe)
 
 To update the application, simply launch the installer again.
 

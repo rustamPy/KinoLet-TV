@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/loopback.dart';
+import 'package:kinolet/core/loopback.dart';
 
 void main() {
   test('a server whose socket is gone is started again, a living one is left', () async {

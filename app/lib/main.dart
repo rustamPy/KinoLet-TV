@@ -55,17 +55,17 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!Tizen.on) MediaKit.ensureInitialized(); // a Samsung TV plays with its own player
   // CI's smoke test (.github/workflows/linux-smoke.yml): only a player on this file, nothing else.
-  final smoke = Platform.environment['VZOR_SMOKE_VIDEO'];
+  final smoke = Platform.environment['KINOLET_SMOKE_VIDEO'];
   if (smoke != null) return runApp(SmokePlayer(smoke));
   // The torrent engine checked with no window (see TorrentSelfCheck), then quit: before the
   // window is set up (that waits for a window to show).
-  final torrentTest = Platform.environment['VZOR_TORRENTTEST'];
+  final torrentTest = Platform.environment['KINOLET_TORRENTTEST'];
   if (torrentTest != null) {
     await Diag.start();
     await TorrentSelfCheck.run(torrentTest);
     exit(0);
   }
-  final aiTest = Platform.environment['VZOR_AITEST'];
+  final aiTest = Platform.environment['KINOLET_AITEST'];
   if (aiTest != null) {
     await Diag.start();
     await DiskStore.init();
@@ -122,11 +122,11 @@ Future<void> main(List<String> args) async {
   Diag.log('app', 'launch', {
     'version': appVersion,
     // Linux: the system's libmpv in use (main.cc), or "bundled".
-    if (Platform.isLinux) 'mpv': Platform.environment['VZOR_MPV'],
+    if (Platform.isLinux) 'mpv': Platform.environment['KINOLET_MPV'],
   });
   await Orientation2.detect();
   Orientation2.app();
-  runApp(const VzorApp());
+  runApp(const KinoletApp());
   if (AutoTest.on) {
     AutoTest.openFilm = (url, title, ep, at) async => PlayerHost.open(PartyLoader(
         state: PartyState(url: url, title: title, poster: '', episode: ep, pos: at, playing: true, at: DateTime.now().millisecondsSinceEpoch)));
@@ -139,13 +139,13 @@ Future<void> main(List<String> args) async {
 final navKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
-class VzorApp extends StatelessWidget {
-  const VzorApp({super.key});
+class KinoletApp extends StatelessWidget {
+  const KinoletApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Vzor Tizen',
+      title: 'Kinolet',
       navigatorKey: navKey,
       scaffoldMessengerKey: messengerKey,
       debugShowCheckedModeBanner: false,
@@ -366,7 +366,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
       _backAt = null;
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       Diag.log('app', 'leave');
-      const MethodChannel('vzor/app').invokeMethod<void>('leave').catchError((_) => SystemNavigator.pop());
+      const MethodChannel('kinolet/app').invokeMethod<void>('leave').catchError((_) => SystemNavigator.pop());
       return;
     }
     _backAt = DateTime.now();
@@ -425,7 +425,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
                               : 'Обновление загружено',
                           style: const TextStyle(fontWeight: FontWeight.w600)),
                       if (Updater.shared.available == null)
-                        const Text('Перезапусти Vzor, чтобы применить. Скачивать ничего не нужно.',
+                        const Text('Перезапусти Kinolet, чтобы применить. Скачивать ничего не нужно.',
                             maxLines: 2, style: TextStyle(fontSize: 12, color: AppColors.secondary))
                       else if (Updater.shared.available!.notes.isNotEmpty)
                         // Two lines here; the whole list of what changed on a tap.
@@ -626,10 +626,10 @@ Future<void> restartForPatch(BuildContext context) async {
     context: context,
     builder: (d) => AlertDialog(
       title: const Text('Перезапуск'),
-      content: const Text('Vzor закроется. Открой его снова, и обновление уже будет на месте.'),
+      content: const Text('Kinolet закроется. Открой его снова, и обновление уже будет на месте.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Позже')),
-        TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Закрыть Vzor')),
+        TextButton(onPressed: () => Navigator.pop(d, true), child: const Text('Закрыть Kinolet')),
       ],
     ),
   );
@@ -661,7 +661,7 @@ class _SmokePlayerState extends State<SmokePlayer> {
     Stream.periodic(const Duration(seconds: 1)).listen((_) {
       final s = player.state;
       // ignore: avoid_print
-      print('smoke t=${s.position.inMilliseconds} playing=${s.playing} size=${s.width}x${s.height} mpv=${Platform.environment['VZOR_MPV']}');
+      print('smoke t=${s.position.inMilliseconds} playing=${s.playing} size=${s.width}x${s.height} mpv=${Platform.environment['KINOLET_MPV']}');
     });
   }
 

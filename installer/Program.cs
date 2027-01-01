@@ -5,7 +5,7 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Themes.Fluent;
 
-namespace VzorInstaller;
+namespace KinoletInstaller;
 
 public static class Program
 {
@@ -19,7 +19,7 @@ public sealed class App : Application
 {
     public override void Initialize()
     {
-        Name = "Vzor Tizen Installer";
+        Name = "Kinolet Installer";
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
         Resources["SystemAccentColor"] = Color.Parse("#F5B342");

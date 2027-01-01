@@ -117,9 +117,9 @@ class Recognizer extends ChangeNotifier {
   static Future<Int16List?> _capture(AlignSource src, double moment) async {
     if (Tizen.on) return null; // needs mpv
     final dir = await getTemporaryDirectory();
-    final f = File('${dir.path}/vzor-recognize-${DateTime.now().microsecondsSinceEpoch}.pcm');
+    final f = File('${dir.path}/kinolet-recognize-${DateTime.now().microsecondsSinceEpoch}.pcm');
     final want = _take * _rate * 2;
-    final p = Player(configuration: const PlayerConfiguration(title: 'Vzor recognize'));
+    final p = Player(configuration: const PlayerConfiguration(title: 'Kinolet recognize'));
     try {
       final np = p.platform;
       if (np is! NativePlayer) return null;

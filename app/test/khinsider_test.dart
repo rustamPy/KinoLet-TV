@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/soundtrack.dart';
+import 'package:kinolet/core/soundtrack.dart';
 
 void main() {
   test("album: the like one, or none (never another film's first result)", () {

@@ -148,7 +148,7 @@ class _ServerScreenState extends State<ServerScreen> {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(custom ? 'Свой сервер' : 'Общий сервер Vzor', style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(custom ? 'Свой сервер' : 'Общий сервер', style: const TextStyle(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(
                   custom

@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/ui/widgets.dart';
+import 'package:kinolet/ui/widgets.dart';
 
 void main() {
   test('a broken connection is tried again, a missing picture is not', () {

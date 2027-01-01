@@ -2,13 +2,13 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vzor/core/parser.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/providers/rezka_playback.dart';
-import 'package:vzor/core/providers/site_provider.dart';
-import 'package:vzor/core/settings.dart';
-import 'package:vzor/core/search.dart';
-import 'package:vzor/core/site.dart';
+import 'package:kinolet/core/parser.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/providers/rezka_playback.dart';
+import 'package:kinolet/core/providers/site_provider.dart';
+import 'package:kinolet/core/settings.dart';
+import 'package:kinolet/core/search.dart';
+import 'package:kinolet/core/site.dart';
 
 void main() {
   const rezka = SiteProvider.rezka;

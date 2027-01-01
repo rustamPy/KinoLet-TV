@@ -1,6 +1,6 @@
 ---
-name: vzor-publisher
-description: "Publishes a version of Vzor Tizen on GitHub: version, builds, tests, release. Use only when the user asked to publish."
+name: kinolet-publisher
+description: "Publishes a version of Kinolet on GitHub: version, builds, tests, release. Use only when the user asked to publish."
 tools: Read, Write, Bash, Grep, Glob
 skills: publish
 ---

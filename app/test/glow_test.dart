@@ -4,7 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/ui/glow.dart';
+import 'package:kinolet/ui/glow.dart';
 
 void main() {
   const wide = Rect.fromLTWH(0, 0, 1920, 800);

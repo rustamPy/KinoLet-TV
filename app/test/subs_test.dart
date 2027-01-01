@@ -1,11 +1,11 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/download_note.dart';
-import 'package:vzor/core/downloads.dart';
-import 'package:vzor/core/library.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/streams.dart';
+import 'package:kinolet/core/download_note.dart';
+import 'package:kinolet/core/downloads.dart';
+import 'package:kinolet/core/library.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/streams.dart';
 
 void main() {
   const cc = '[{"url":"https://s.example/a.vtt?x=1","name":"Рус. полные"},{"url":"https:\\/\\/s.example/b.vtt","name":"Рус. полные"},{"url":"","name":"пусто"}]';

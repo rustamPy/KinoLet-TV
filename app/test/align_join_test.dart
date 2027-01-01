@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/aligner.dart';
+import 'package:kinolet/core/aligner.dart';
 
 void main() {
   test('a part that lost its start does not move the scene', () {

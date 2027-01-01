@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/account.dart';
-import 'package:vzor/ui/library_screen.dart';
-import 'package:vzor/ui/player_host.dart';
-import 'package:vzor/ui/tv_focus.dart';
-import 'package:vzor/ui/widgets.dart';
+import 'package:kinolet/core/account.dart';
+import 'package:kinolet/ui/library_screen.dart';
+import 'package:kinolet/ui/player_host.dart';
+import 'package:kinolet/ui/tv_focus.dart';
+import 'package:kinolet/ui/widgets.dart';
 
 void main() {
   setUp(() => Orientation2.tv = true);

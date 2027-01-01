@@ -5,8 +5,8 @@ import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart' as tv;
-import 'package:vzor/core/subtitle_lines.dart';
-import 'package:vzor/core/tizen_player.dart';
+import 'package:kinolet/core/subtitle_lines.dart';
+import 'package:kinolet/core/tizen_player.dart';
 
 /// The TV's player, writing down what it was told.
 class FakeTv extends tv.VideoPlayerPlatform {

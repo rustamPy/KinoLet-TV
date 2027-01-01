@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/alloha.dart';
-import 'package:vzor/core/models.dart';
+import 'package:kinolet/core/alloha.dart';
+import 'package:kinolet/core/models.dart';
 
 void main() {
   test("ACDN's menu takes the stream's own dubs when the page names one", () {

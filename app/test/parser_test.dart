@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/parser.dart';
-import 'package:vzor/core/streams.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/parser.dart';
+import 'package:kinolet/core/streams.dart';
 
 String fx(String name) => File('${Platform.environment['KG_FIXTURES'] ?? '../fixtures'}/$name').readAsStringSync();
 

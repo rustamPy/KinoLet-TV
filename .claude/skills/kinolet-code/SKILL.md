@@ -1,9 +1,9 @@
 ---
-name: vzor-code
-description: "Rules for changing the Vzor Tizen app (Samsung TV, Flutter) and its installer. Use before writing or reviewing any code in app/ or installer/."
+name: kinolet-code
+description: "Rules for changing the Kinolet app (Samsung TV, Flutter) and its installer. Use before writing or reviewing any code in app/ or installer/."
 ---
 
-# Changing Vzor Tizen
+# Changing Kinolet
 
 A Flutter app for Samsung TVs (Tizen 6.0+) in `app/`, and a .NET installer for Mac and Windows in `installer/`.
 

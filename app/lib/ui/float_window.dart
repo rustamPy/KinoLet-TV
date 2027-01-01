@@ -9,7 +9,7 @@ import 'package:window_manager/window_manager.dart';
 import '../core/diag.dart';
 import '../core/tizen.dart';
 
-/// Computers: the whole Vzor window becomes a small video in the corner of the screen, above every
+/// Computers: the whole Kinolet window becomes a small video in the corner of the screen, above every
 /// other window ("picture in picture"); the same button brings it back as it was.
 class FloatWindow {
   static bool get supported => !kIsWeb && !Tizen.on && (Platform.isMacOS || Platform.isWindows || Platform.isLinux);
@@ -45,7 +45,7 @@ class FloatWindow {
 
   /// The app's own full screen on a Mac with a camera notch, over the strip beside it too
   /// (MainFlutterWindow.swift). Elsewhere it answers false and the system's one is used.
-  static const _mac = MethodChannel('vzor/window');
+  static const _mac = MethodChannel('kinolet/window');
 
   /// The strip's height while that full screen is on, else 0.
   static final whole = ValueNotifier<double>(0);

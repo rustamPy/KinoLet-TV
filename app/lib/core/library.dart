@@ -20,6 +20,7 @@ class DiskStore {
 
   static Future<void> init() async {
     final base = await getApplicationSupportDirectory();
+    // The app's earlier name: what people have saved is there.
     final dir = Directory('${base.path}/Vzor');
     // Up to 2.9.16 the data (library, history, downloads) was in "KinoGo", the app's old name:
     // moved over once, in one step, so nothing is lost or left behind.

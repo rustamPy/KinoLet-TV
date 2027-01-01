@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/torrents.dart';
+import 'package:kinolet/core/torrents.dart';
 
 void main() {
   test('a slow line gets a film it keeps up with first', () {

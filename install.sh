@@ -1,5 +1,5 @@
 #!/bin/sh
-# Downloads Vzor Tizen Installer for this Mac and opens it:
+# Downloads Kinolet Installer for this Mac and opens it:
 #   curl -fsSL https://raw.githubusercontent.com/rustamPy/Vzor-Samsung-TV/main/install.sh | sh
 set -eu
 
@@ -15,16 +15,19 @@ main() {
   # A terminal running under Rosetta calls an Apple chip x86_64: ask the hardware.
   if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || echo 0)" = 1 ]; then chip=apple; else chip=intel; fi
 
-  dmg="$HOME/Downloads/Vzor-Tizen-Installer.dmg"
+  dmg="$HOME/Downloads/Kinolet-Installer.dmg"
   mkdir -p "$HOME/Downloads"
-  say "Скачиваю Vzor Tizen Installer..." "Downloading Vzor Tizen Installer..."
-  curl -fL --retry 3 --progress-bar -o "$dmg.part" \
-    "https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download/Vzor-Tizen-mac-$chip.dmg"
+  say "Скачиваю Kinolet Installer..." "Downloading Kinolet Installer..."
+  files=https://github.com/rustamPy/Vzor-Samsung-TV/releases/latest/download
+  # Releases up to 1.0.7 have the file under the app's earlier name.
+  name=Kinolet-mac-$chip.dmg
+  curl -fsIL -o /dev/null "$files/$name" 2>/dev/null || name=Vzor-Tizen-mac-$chip.dmg
+  curl -fL --retry 3 --progress-bar -o "$dmg.part" "$files/$name"
   hdiutil verify -quiet "$dmg.part"
   mv -f "$dmg.part" "$dmg"
   open "$dmg"
-  say "Готово. Перетащи Vzor Tizen Installer в папку Applications и запусти его оттуда." \
-    "Done. Drag Vzor Tizen Installer to the Applications folder and start it from there."
+  say "Готово. Перетащи Kinolet Installer в папку Applications и запусти его оттуда." \
+    "Done. Drag Kinolet Installer to the Applications folder and start it from there."
 }
 
 # At the end, so that a download cut halfway runs nothing.

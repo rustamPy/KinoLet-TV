@@ -1,4 +1,4 @@
--- Vzor: everything a personal Supabase project needs for accounts and sync.
+-- Kinolet: everything a personal Supabase project needs for accounts and sync.
 -- Supabase → SQL Editor → paste this file → Run. Safe to run again.
 
 create table if not exists public.user_data (

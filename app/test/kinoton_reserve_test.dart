@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/kinoton_line.dart';
+import 'package:kinolet/core/kinoton_line.dart';
 
 /// A film ten times faster than life: a piece is 0.5 s of it and comes in 0.2 s. The storage goes
 /// silent when told to, as KINOGO's does now and then.

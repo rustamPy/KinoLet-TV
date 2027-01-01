@@ -66,6 +66,6 @@ jobs:
           find build/tizen -name '*.tpk' -exec ls -la {} +
       - uses: actions/upload-artifact@v4
         with:
-          name: vzor-samsung-tv
+          name: kinolet-samsung-tv
           path: app/build/tizen/tpk/*.tpk
           if-no-files-found: error

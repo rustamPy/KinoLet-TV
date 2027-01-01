@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'splash.dart' show VzorMark;
+import 'splash.dart' show KinoletMark;
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -58,7 +58,7 @@ class _SideRailState extends State<SideRail> {
                     width: _open ? 232 : K.rail,
                     padding: EdgeInsets.fromLTRB(_tv ? 18 : 0, 30, 0, 24),
                     child: Column(crossAxisAlignment: _tv ? CrossAxisAlignment.start : CrossAxisAlignment.center, children: [
-                      Padding(padding: EdgeInsets.only(left: _tv ? 6 : 0), child: const VzorMark(size: 34)),
+                      Padding(padding: EdgeInsets.only(left: _tv ? 6 : 0), child: const KinoletMark(size: 42)),
                       const Spacer(),
                       for (final (i, x) in widget.items.indexed) _tv ? _row(i, x.icon, x.label) : _tile(i, x.icon, x.label),
                       const Spacer(flex: 2),

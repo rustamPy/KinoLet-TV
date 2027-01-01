@@ -188,7 +188,7 @@ class Torrents extends ChangeNotifier {
 
   static bool isVideo(String path) => _videoRe.hasMatch(path);
 
-  /// This build has the engine (app/native/torrent: every system Vzor runs on).
+  /// This build has the engine (app/native/torrent: every system Kinolet runs on).
   /// Tests: as if this build had the engine.
   static set supportedInTest(bool v) => _supported = v;
   static bool get supported => _supported ??= () {
@@ -510,7 +510,7 @@ class Torrents extends ChangeNotifier {
         id = _ids[r.hash]!;
       } else {
         // Not "stream only": the engine would remove it as soon as its stream stops (a quality
-        // switch, the episode opened again) while Vzor still counts on it; [remove] lets it go.
+        // switch, the episode opened again) while Kinolet still counts on it; [remove] lets it go.
         id = e.addMagnet(magnet, _dir, false);
       }
       _ids[r.hash] = id;

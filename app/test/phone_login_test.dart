@@ -4,13 +4,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/phone_login.dart';
-import 'package:vzor/core/qr.dart';
-import 'package:vzor/ui/phone_login.dart';
+import 'package:kinolet/core/phone_login.dart';
+import 'package:kinolet/core/qr.dart';
+import 'package:kinolet/ui/phone_login.dart';
 
-/// VZOR_QR=folder: writes codes there as pictures, NN.png with the text in NN.txt, for a real reader.
-/// VZOR_PHONE=seconds: keeps a page up for a real browser; its address goes to VZOR_QR/address.txt.
-final _out = Platform.environment['VZOR_QR'], _phone = int.tryParse(Platform.environment['VZOR_PHONE'] ?? '');
+/// KINOLET_QR=folder: writes codes there as pictures, NN.png with the text in NN.txt, for a real reader.
+/// KINOLET_PHONE=seconds: keeps a page up for a real browser; its address goes to KINOLET_QR/address.txt.
+final _out = Platform.environment['KINOLET_QR'], _phone = int.tryParse(Platform.environment['KINOLET_PHONE'] ?? '');
 
 Future<(int, String)> _send(Uri to, String method, [String? body]) async {
   final c = HttpClient();

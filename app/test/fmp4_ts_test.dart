@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/cast_server.dart';
-import 'package:vzor/core/fmp4_ts.dart';
+import 'package:kinolet/core/cast_server.dart';
+import 'package:kinolet/core/fmp4_ts.dart';
 
 List<int> _u32(int n) => [n >> 24 & 0xff, n >> 16 & 0xff, n >> 8 & 0xff, n & 0xff];
 List<int> _box(String type, List<int> body) => [..._u32(body.length + 8), ...type.codeUnits, ...body];

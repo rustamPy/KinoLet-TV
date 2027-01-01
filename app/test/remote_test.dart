@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/ui/widgets.dart';
+import 'package:kinolet/ui/widgets.dart';
 
 void main() {
   testWidgets('a TV remote reaches the cards with the arrows and opens one with OK', (t) async {

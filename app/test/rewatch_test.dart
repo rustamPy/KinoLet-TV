@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/account.dart';
-import 'package:vzor/core/library.dart';
-import 'package:vzor/core/models.dart';
+import 'package:kinolet/core/account.dart';
+import 'package:kinolet/core/library.dart';
+import 'package:kinolet/core/models.dart';
 
 final film = MediaItem(url: 'https://x/1-film.html', title: 'Фильм');
 

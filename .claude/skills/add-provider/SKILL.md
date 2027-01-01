@@ -1,11 +1,11 @@
 ---
 name: add-provider
-description: "Add a new film catalogue (provider, source, site) to Vzor Tizen beside Kinogo and HDRezka, or repair one whose site changed. Use when asked to add or fix a provider."
+description: "Add a new film catalogue (provider, source, site) to Kinolet beside Kinogo and HDRezka, or repair one whose site changed. Use when asked to add or fix a provider."
 ---
 
 # Adding a catalogue
 
-Read the `vzor-code` skill first. The examples are `app/lib/core/providers/kinogo_provider.dart` and `rezka_provider.dart`.
+Read the `kinolet-code` skill first. The examples are `app/lib/core/providers/kinogo_provider.dart` and `rezka_provider.dart`.
 
 ## 1. Look at the site
 

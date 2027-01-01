@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/media_proxy.dart';
+import 'package:kinolet/core/media_proxy.dart';
 
 void main() {
   test('playlist links come back through the app, failover copies go', () {

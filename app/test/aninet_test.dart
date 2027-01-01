@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/aninet.dart';
-import 'package:vzor/core/library.dart';
-import 'package:vzor/core/models.dart';
+import 'package:kinolet/core/aninet.dart';
+import 'package:kinolet/core/library.dart';
+import 'package:kinolet/core/models.dart';
 
 AninetTitle t(String name, {int year = 0, int kind = 1, WatchStatus status = WatchStatus.completed, int rating = 0, int episodes = 12}) =>
     AninetTitle(name: name, year: year, kind: kind, status: status, rating: rating, episodes: episodes);

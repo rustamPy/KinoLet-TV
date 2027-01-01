@@ -1,4 +1,4 @@
-# Как помочь Vzor для Samsung TV
+# Как помочь Kinolet для Samsung TV
 
 Здесь только версия для телевизоров Samsung. Изменения для телефонов, компьютеров и Android TV присылай в [основной проект](https://github.com/nanomolydev/Vzor).
 
@@ -30,7 +30,7 @@
 
 ## Claude Code
 
-В `.claude` лежат подсказки и помощники для этого проекта. Команды: `/add-provider` добавляет каталог, `/publish` выпускает версию. Помощники: `vzor-coder` пишет код, `vzor-provider` занимается каталогами, `vzor-tester` проверяет, `vzor-publisher` публикует.
+В `.claude` лежат подсказки и помощники для этого проекта. Команды: `/add-provider` добавляет каталог, `/publish` выпускает версию. Помощники: `kinolet-coder` пишет код, `kinolet-provider` занимается каталогами, `kinolet-tester` проверяет, `kinolet-publisher` публикует.
 
 ## Лицензия
 

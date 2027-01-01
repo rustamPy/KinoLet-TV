@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/account.dart';
+import 'package:kinolet/core/account.dart';
 
 void main() {
   test('swift data roundtrip', () {

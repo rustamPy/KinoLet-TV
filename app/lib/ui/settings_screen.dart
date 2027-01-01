@@ -305,7 +305,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ListTile(
                 leading: _icon(CupertinoIcons.cloud_fill),
                 title: const Text('Сервер синхронизации'),
-                subtitle: Text(Supabase.isCustom ? 'Свой: ${Uri.parse(Supabase.url).host}' : 'Общий Vzor',
+                subtitle: Text(Supabase.isCustom ? 'Свой: ${Uri.parse(Supabase.url).host}' : 'Общий',
                     style: const TextStyle(color: AppColors.secondary, fontSize: 12)),
                 trailing: const Icon(CupertinoIcons.chevron_right, size: 16, color: AppColors.secondary),
                 onTap: () async {
@@ -505,7 +505,7 @@ Future<void> howToUpdate(BuildContext context, Update u) => showDialog<void>(
         title: Text('Вышла версия ${u.version}'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Открой Vzor Tizen Installer на компьютере и нажми «Обновить». Телевизор должен быть включён.'),
+            const Text('Открой Kinolet Installer на компьютере и нажми «Обновить». Телевизор должен быть включён.'),
             if (u.notes.isNotEmpty) ...[
               const SizedBox(height: 16),
               for (final l in u.notes.split('\n'))

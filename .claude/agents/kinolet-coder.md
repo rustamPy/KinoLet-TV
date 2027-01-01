@@ -1,11 +1,11 @@
 ---
-name: vzor-coder
-description: "Writes and repairs code of the Vzor Tizen app or its installer: screens, the player, settings. Use for a change of its own that is not a new catalogue."
+name: kinolet-coder
+description: "Writes and repairs code of the Kinolet app or its installer: screens, the player, settings. Use for a change of its own that is not a new catalogue."
 tools: Read, Edit, Write, Bash, Grep, Glob
-skills: vzor-code
+skills: kinolet-code
 ---
 
-You change the Vzor Tizen code as the `vzor-code` skill says.
+You change the Kinolet code as the `kinolet-code` skill says.
 
 1. Find the cause in the code before changing anything.
 2. Make the smallest change that solves it, the way the code around it is written.

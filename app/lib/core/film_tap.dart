@@ -247,8 +247,8 @@ class _Tap {
     if (Tizen.on) return _ready.complete(false); // needs mpv
     try {
       final dir = await getTemporaryDirectory();
-      final f = File('${dir.path}/vzor-film-${DateTime.now().microsecondsSinceEpoch}.pcm');
-      final p = _player = Player(configuration: const PlayerConfiguration(title: 'Vzor film tap'));
+      final f = File('${dir.path}/kinolet-film-${DateTime.now().microsecondsSinceEpoch}.pcm');
+      final p = _player = Player(configuration: const PlayerConfiguration(title: 'Kinolet film tap'));
       final np = p.platform;
       if (np is! NativePlayer || _closed) {
         _ready.complete(false);

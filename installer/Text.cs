@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace VzorInstaller;
+namespace KinoletInstaller;
 
 /// <summary>Russian where the computer speaks it (or a language whose readers mostly do), English elsewhere.</summary>
 public static class Text

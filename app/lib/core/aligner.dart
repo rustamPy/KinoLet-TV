@@ -160,9 +160,9 @@ class Aligner {
   /// gives ffmpeg's messages to the first player of the app only, never to these.
   static Future<List<double>> _loudness(AlignSource s, double from, double secs) async {
     if (Tizen.on) return const []; // needs mpv
-    final p = Player(configuration: const PlayerConfiguration(title: 'Vzor align'));
+    final p = Player(configuration: const PlayerConfiguration(title: 'Kinolet align'));
     final dir = await getTemporaryDirectory();
-    final file = File('${dir.path}/vzor-align-${DateTime.now().microsecondsSinceEpoch}-${_n++}.wav');
+    final file = File('${dir.path}/kinolet-align-${DateTime.now().microsecondsSinceEpoch}-${_n++}.wav');
     final done = Completer<void>();
     final began = DateTime.now();
     var timedOut = false;

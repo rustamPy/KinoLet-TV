@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/media_proxy.dart';
+import 'package:kinolet/core/media_proxy.dart';
 
 /// A source that breaks off the first answer halfway (once by closing, once by going quiet) and
 /// answers the rest from the asked byte: the player through the proxy still gets the whole file.

@@ -2,7 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/ui/widgets.dart';
+import 'package:kinolet/ui/widgets.dart';
 
 void main() {
   Widget page(int n, VoidCallback tap, VoidCallback hold) => MaterialApp(

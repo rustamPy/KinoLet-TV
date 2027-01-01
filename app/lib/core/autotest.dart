@@ -12,7 +12,7 @@ import 'diag.dart';
 import 'models.dart';
 import '../ui/float_window.dart';
 
-/// A room check run by the app itself, two copies on one computer: VZOR_AUTOTEST holds JSON
+/// A room check run by the app itself, two copies on one computer: KINOLET_AUTOTEST holds JSON
 /// such as {"role":"host","prov":"alloha","url":"https://…","title":"…","ep":"1-8","at":120,
 /// "script":[[180,"seek",600],[300,"episode","1-7",100],[480,"quit"]]}.
 ///
@@ -22,7 +22,7 @@ import '../ui/float_window.dart';
 /// the script: seconds from when its video started, what to do. Normal starts never see this.
 class AutoTest {
   static final Map<String, dynamic>? cfg = () {
-    final raw = Platform.environment['VZOR_AUTOTEST'] ?? _phone();
+    final raw = Platform.environment['KINOLET_AUTOTEST'] ?? _phone();
     if (raw == null || raw.isEmpty) return null;
     try {
       return Map<String, dynamic>.from(jsonDecode(raw) as Map);

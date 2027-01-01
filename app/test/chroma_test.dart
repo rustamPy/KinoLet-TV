@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/chroma.dart';
+import 'package:kinolet/core/chroma.dart';
 
 /// 20 s of three saw and square tones changing every quarter second, made of whole numbers only
 /// (the same in any language), and what fpcalc 1.5.1 says for it.

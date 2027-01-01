@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/torrents.dart';
+import 'package:kinolet/core/torrents.dart';
 
 FileInfo f(int i, String path) => FileInfo(index: i, name: path.split('/').last, path: path, size: 1000 + i, isStreamable: true);
 

@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/downloads.dart';
+import 'package:kinolet/core/downloads.dart';
 
 void main() {
   test('the time left in words', () {

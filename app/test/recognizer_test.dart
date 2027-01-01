@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/recognizer.dart';
+import 'package:kinolet/core/recognizer.dart';
 
 void main() {
   test('AcoustID answer: the best result with a recording, artists joined', () {

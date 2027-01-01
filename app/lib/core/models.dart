@@ -316,7 +316,7 @@ class SiteError implements Exception {
 
   static const timeout = SiteError('Сайт долго не отвечает. Проверь интернет и попробуй ещё раз.');
   static const oldWebView = SiteError(
-      'На этом устройстве старая версия Android System WebView, страницы в ней не открываются. Обнови её в Google Play и перезапусти Vzor.');
+      'На этом устройстве старая версия Android System WebView, страницы в ней не открываются. Обнови её в Google Play и перезапусти Kinolet.');
   static const noStream = SiteError('Ни один плеер сейчас не отдаёт видео');
   static const blocked = SiteError('Сайт не пропускает запрос');
   static const busy = SiteError('HDRezka сейчас не отвечает: слишком много запросов. Подожди минуту и попробуй ещё раз.');
@@ -324,7 +324,7 @@ class SiteError implements Exception {
   static const filmClosed = SiteError('ACDN на время закрыл доступ к этому фильму. Попробуй позже или выбери другой плеер');
   static const challenge = SiteError('Сайт просит проверку, что ты не робот');
   static const needWebKit = SiteError(
-      'Сайт просит проверку, что ты не робот, а для неё на Linux нужен WebKitGTK. Поставь его (Ubuntu, Mint, Debian: sudo apt install libwebkit2gtk-4.1-0) и перезапусти Vzor.');
+      'Сайт просит проверку, что ты не робот, а для неё на Linux нужен WebKitGTK. Поставь его (Ubuntu, Mint, Debian: sudo apt install libwebkit2gtk-4.1-0) и перезапусти Kinolet.');
 
   @override
   String toString() => message;

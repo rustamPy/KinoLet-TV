@@ -69,7 +69,7 @@ class Updater extends ChangeNotifier {
     }
   }
 
-  static const _channel = MethodChannel('vzor/app');
+  static const _channel = MethodChannel('kinolet/app');
 
   /// Applies a downloaded patch. Android relaunches by itself; elsewhere the app closes and is opened again.
   Future<bool> restart() async {
@@ -83,7 +83,7 @@ class Updater extends ChangeNotifier {
     return false;
   }
 
-  /// This app's own releases; Vzor Tizen Installer puts them on the TV.
+  /// This app's own releases; Kinolet Installer puts them on the TV.
   static bool get ours => Tizen.on || Platform.isMacOS;
   static const releases = 'https://api.github.com/repos/rustamPy/Vzor-Samsung-TV/releases/latest';
 
@@ -96,7 +96,7 @@ class Updater extends ChangeNotifier {
     if (!force && DateTime.now().difference(_lastCheck).inHours < 1) return;
     _lastCheck = DateTime.now();
     try {
-      final r = await Net.get(releases, headers: {'Accept': 'application/vnd.github+json', 'User-Agent': 'Vzor-Tizen'})
+      final r = await Net.get(releases, headers: {'Accept': 'application/vnd.github+json', 'User-Agent': 'Kinolet'})
           .timeout(const Duration(seconds: 15));
       if (r.status != 200) throw Exception('HTTP ${r.status}');
       available = ourRelease(r.body, current);
@@ -179,7 +179,7 @@ class Updater extends ChangeNotifier {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
       for (final (url, headers) in [
-        (api, {'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'Vzor'}),
+        (api, {'Accept': 'application/vnd.github.raw+json', 'User-Agent': 'Kinolet'}),
         ('$source?t=${DateTime.now().millisecondsSinceEpoch}', {'Cache-Control': 'no-cache'}),
       ]) {
         try {
@@ -223,7 +223,7 @@ class Updater extends ChangeNotifier {
                   // Started from the AppImage (it sets APPIMAGE): the new AppImage.
                   : Platform.environment.containsKey('APPIMAGE')
                       ? 'Vzor-linux-x86_64.AppImage'
-                      // Installed from the .deb (/opt/vzor, apt upgrade updates it too).
+                      // Installed from the .deb (/opt/vzor/, apt upgrade updates it too).
                       : Platform.resolvedExecutable.startsWith('/opt/vzor/')
                           ? 'Vzor-linux-amd64.deb'
                           : 'Vzor-linux-x64.tar.gz';
@@ -236,7 +236,7 @@ class Updater extends ChangeNotifier {
   bool installing = false;
 
   /// iOS: hands the IPA to LiveContainer; Windows installed by the installer: downloads it and
-  /// runs it silently (it closes Vzor, updates it and opens it again); elsewhere the browser
+  /// runs it silently (it closes Kinolet, updates it and opens it again); elsewhere the browser
   /// downloads the new build.
   Future<void> install() async {
     if (installing) return;

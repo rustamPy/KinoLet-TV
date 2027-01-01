@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/parser.dart';
-import 'package:vzor/core/search.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/parser.dart';
+import 'package:kinolet/core/search.dart';
 
 void main() {
   test('kind typed into the query', () {

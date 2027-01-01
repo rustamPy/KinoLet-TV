@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/alloha.dart';
+import 'package:kinolet/core/alloha.dart';
 
 void main() {
   test('ACDN: a season counted from episode 0 comes as a list', () async {

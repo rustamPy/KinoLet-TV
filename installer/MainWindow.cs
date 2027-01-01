@@ -11,9 +11,9 @@ using Avalonia.Media.Imaging;
 using Avalonia.Platform;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
-using static VzorInstaller.Text;
+using static KinoletInstaller.Text;
 
-namespace VzorInstaller;
+namespace KinoletInstaller;
 
 public enum Page { Searching, Tvs, Guide, Working, SignIn, RemoveOld, Done, Failed }
 
@@ -22,7 +22,7 @@ public sealed class MainWindow : Window, IAsk
 {
     private static readonly IBrush Back = Brush.Parse("#07080C"), Card = Brush.Parse("#141722"), Ink = Brush.Parse("#F5EFE4"),
         Dim = Brush.Parse("#A7ABB8"), Accent = Brush.Parse("#F5B342"), OnAccent = Brush.Parse("#15100A"), Good = Brush.Parse("#4CC38A");
-    private static readonly FontFamily Sans = new("avares://VzorInstaller/fonts#Sofia Sans"), Heading = new("avares://VzorInstaller/fonts#Sofia Sans Condensed");
+    private static readonly FontFamily Sans = new("avares://KinoletInstaller/fonts#Sofia Sans"), Heading = new("avares://KinoletInstaller/fonts#Sofia Sans Condensed");
 
     private readonly Engine? _engine;
     private readonly StackPanel _body = new() { Spacing = 16 };
@@ -44,12 +44,12 @@ public sealed class MainWindow : Window, IAsk
     /// <param name="live">False for tests: no network, pages are shown by hand.</param>
     public MainWindow(bool live = true)
     {
-        Title = "Vzor Tizen Installer";
+        Title = "Kinolet Installer";
         Width = 560; Height = 700; MinWidth = 460; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Back; Foreground = Ink; FontFamily = Sans; FontSize = 17;
-        using (var png = AssetLoader.Open(new Uri("avares://VzorInstaller/vzor-icon.png"))) Icon = new WindowIcon(png);
-        using var logo = AssetLoader.Open(new Uri("avares://VzorInstaller/vzor-icon.png"));
+        using (var png = AssetLoader.Open(new Uri("avares://KinoletInstaller/kinolet-icon.png"))) Icon = new WindowIcon(png);
+        using var logo = AssetLoader.Open(new Uri("avares://KinoletInstaller/kinolet-icon.png"));
         var head = new StackPanel
         {
             Orientation = Orientation.Horizontal, Spacing = 14, Margin = new Thickness(0, 0, 0, 26),
@@ -59,7 +59,7 @@ public sealed class MainWindow : Window, IAsk
                 new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center,
-                    Children = { Words("Vzor Tizen", 28, Ink, Heading, FontWeight.Black), Words(T("Установка на Samsung TV", "Install on a Samsung TV"), 14, Dim) },
+                    Children = { Words("Kinolet", 28, Ink, Heading, FontWeight.Black), Words(T("Установка на Samsung TV", "Install on a Samsung TV"), 14, Dim) },
                 },
             },
         };
@@ -78,8 +78,8 @@ public sealed class MainWindow : Window, IAsk
         };
     }
 
-    private static string Blocked => T("Если телевизор включён, его может скрывать macOS. Открой Системные настройки → Конфиденциальность и безопасность → Локальная сеть, включи Vzor Tizen Installer (если уже включён, выключи и включи) и открой программу заново.",
-        "If the TV is on, macOS may be hiding it. Open System Settings → Privacy & Security → Local Network, turn on Vzor Tizen Installer (if it is on already, turn it off and on) and open this app again.");
+    private static string Blocked => T("Если телевизор включён, его может скрывать macOS. Открой Системные настройки → Конфиденциальность и безопасность → Локальная сеть, включи Kinolet Installer (если уже включён, выключи и включи) и открой программу заново.",
+        "If the TV is on, macOS may be hiding it. Open System Settings → Privacy & Security → Local Network, turn on Kinolet Installer (if it is on already, turn it off and on) and open this app again.");
 
     // ---- pages ----
 
@@ -109,13 +109,13 @@ public sealed class MainWindow : Window, IAsk
                 Add(Head(T("Войди в Samsung", "Sign in to Samsung")),
                     Say(T("Телевизор Samsung принимает только приложения с сертификатом, который сделан для него. Сертификат бесплатный и делается через твою учётную запись Samsung.",
                         "A Samsung TV only takes apps with a certificate made for it. The certificate is free and is made through your Samsung account.")),
-                    Say(T("Сейчас в браузере откроется страница Samsung. Войди там и вернись сюда. Vzor Tizen не видит твой пароль. Это нужно один раз, пока сертификат не закончится.",
-                        "Samsung's page will open in your browser. Sign in there and come back. Vzor Tizen never sees your password. You do this once, until the certificate expires.")),
+                    Say(T("Сейчас в браузере откроется страница Samsung. Войди там и вернись сюда. Kinolet не видит твой пароль. Это нужно один раз, пока сертификат не закончится.",
+                        "Samsung's page will open in your browser. Sign in there and come back. Kinolet never sees your password. You do this once, until the certificate expires.")),
                     Primary(T("Открыть страницу Samsung", "Open Samsung's page"), () => { Show(Page.Working); _signIn?.TrySetResult(); }),
                     Quiet(T("Отмена", "Cancel"), Cancel));
                 break;
             case Page.RemoveOld:
-                Add(Head(T("Vzor Tizen уже есть на телевизоре", "Vzor Tizen is already on this TV")),
+                Add(Head(T("Kinolet уже есть на телевизоре", "Kinolet is already on this TV")),
                     Say(T("Он подписан другим сертификатом, поэтому обновить его нельзя: сначала его нужно удалить.",
                         "It is signed with another certificate, so it can't be updated: it has to be removed first.")),
                     Say(T("Вместе с ним сотрутся история и списки на телевизоре. Если ты вошёл в него по почте, они вернутся после входа. Если нет, сначала войди в нём.",
@@ -124,7 +124,7 @@ public sealed class MainWindow : Window, IAsk
                     Quiet(T("Удалить старый и поставить новый", "Remove the old one and install"), () => { Show(Page.Working); _remove?.TrySetResult(true); }));
                 break;
             case Page.Done:
-                Add(Head(Rewriting ? T("Vzor Tizen переустановлен", "Vzor Tizen is reinstalled") : Updating ? T("Vzor Tizen обновлён", "Vzor Tizen is updated") : T("Vzor Tizen установлен", "Vzor Tizen is installed")),
+                Add(Head(Rewriting ? T("Kinolet переустановлен", "Kinolet is reinstalled") : Updating ? T("Kinolet обновлён", "Kinolet is updated") : T("Kinolet установлен", "Kinolet is installed")),
                     Say(T($"Он открывается на телевизоре «{Chosen?.Name}». Потом ищи его в Apps.", $"It is opening on “{Chosen?.Name}”. Later, find it in Apps.")),
                     Say(T("Когда выйдет новая версия, открой эту программу: она сама её найдёт и предложит обновить. Списки и история останутся.",
                         "When a new version comes out, open this app: it finds it and offers the update. Your lists and history stay.")),
@@ -147,7 +147,7 @@ public sealed class MainWindow : Window, IAsk
             if (Found is null)
             {
                 Add(Head(T("Проверяю телевизор", "Checking the TV")), TvCard(tv),
-                    Say(T("Смотрю, есть ли на нём Vzor Tizen и нет ли новой версии.", "Looking for Vzor Tizen on it and for a newer version.")), Busy());
+                    Say(T("Смотрю, есть ли на нём Kinolet и нет ли новой версии.", "Looking for Kinolet on it and for a newer version.")), Busy());
                 return;
             }
             Ready(tv, Found);
@@ -194,27 +194,27 @@ public sealed class MainWindow : Window, IAsk
                 Primary(T($"Обновить до {f.Newest}", $"Update to {f.Newest}"), Install), Again());
         else if (f.IsCurrent)
             Add(Head(T("Всё уже обновлено", "You're up to date")), TvCard(tv),
-                Say(T($"На телевизоре последняя версия Vzor Tizen: {f.OnTv}.", $"The TV has the newest Vzor Tizen: {f.OnTv}."), Ink),
+                Say(T($"На телевизоре последняя версия Kinolet: {f.OnTv}.", $"The TV has the newest Kinolet: {f.OnTv}."), Ink),
                 Primary(T("Закрыть", "Close"), Close), Again(),
                 Small(T("Переустановка запишет приложение поверх. Списки и история останутся.", "Reinstalling writes the app over the one on the TV. Your lists and history stay.")));
         else if (f.OnTv is not null)
-            Add(Head(T("Vzor Tizen уже установлен", "Vzor Tizen is installed")), TvCard(tv),
+            Add(Head(T("Kinolet уже установлен", "Kinolet is installed")), TvCard(tv),
                 Say(T($"На телевизоре версия {f.OnTv}. Проверить, есть ли новая, не удалось: GitHub не отвечает.", $"The TV has version {f.OnTv}. Could not check for a newer one: GitHub does not answer.")),
                 Primary(T("Проверить ещё раз", "Check again"), () => Choose(tv)));
         else
         {
             Add(Head(T("Телевизор готов", "The TV is ready")), TvCard(tv));
             if (f.Earlier is not null)
-                Add(Say(T($"На телевизоре есть прежний Vzor ({f.Earlier}). Обновить его нельзя: у нового Vzor Tizen другой номер приложения, и телевизор поставит его рядом.",
-                        $"The TV has an earlier Vzor ({f.Earlier}). It can't be updated: the new Vzor Tizen has another app ID, so the TV puts it next to the old one."), Ink),
+                Add(Say(T($"На телевизоре есть прежний Vzor ({f.Earlier}). Обновить его нельзя: у нового Kinolet другой номер приложения, и телевизор поставит его рядом.",
+                        $"The TV has an earlier Vzor ({f.Earlier}). It can't be updated: the new Kinolet has another app ID, so the TV puts it next to the old one."), Ink),
                     Say(T("Списки появятся в новом, когда войдёшь по почте. Сначала войди в старом, чтобы они сохранились. Потом старый можно удалить на телевизоре.",
                         "Your lists appear in the new one after you sign in by email. Sign in on the old one first, so they are saved. Then you can delete the old one on the TV.")));
             else
-                Add(Say(T("Программа скачает Vzor Tizen, сделает сертификат и поставит приложение. Не выключай телевизор.",
-                    "The app will download Vzor Tizen, make the certificate and install it. Keep the TV on.")));
-            if (!f.Known) Add(Small(T("Телевизор не сказал, какие приложения на нём есть. Если Vzor Tizen уже стоит, он обновится.",
-                "The TV did not say which apps it has. If Vzor Tizen is already there, it is updated.")));
-            Add(Primary(T("Установить Vzor Tizen", "Install Vzor Tizen"), Install));
+                Add(Say(T("Программа скачает Kinolet, сделает сертификат и поставит приложение. Не выключай телевизор.",
+                    "The app will download Kinolet, make the certificate and install it. Keep the TV on.")));
+            if (!f.Known) Add(Small(T("Телевизор не сказал, какие приложения на нём есть. Если Kinolet уже стоит, он обновится.",
+                "The TV did not say which apps it has. If Kinolet is already there, it is updated.")));
+            Add(Primary(T("Установить Kinolet", "Install Kinolet"), Install));
         }
     }
 
@@ -227,8 +227,8 @@ public sealed class MainWindow : Window, IAsk
 
     private void Working()
     {
-        Add(Head(Rewriting ? T("Переустанавливаю Vzor Tizen", "Reinstalling Vzor Tizen") : Updating ? T("Обновляю Vzor Tizen", "Updating Vzor Tizen") : T("Ставлю Vzor Tizen", "Installing Vzor Tizen")));
-        foreach (var (step, name) in new[] { (Step.Download, T("Скачать Vzor Tizen", "Download Vzor Tizen")), (Step.Certificate, T("Сделать сертификат", "Make the certificate")), (Step.Install, T("Поставить на телевизор", "Install on the TV")) })
+        Add(Head(Rewriting ? T("Переустанавливаю Kinolet", "Reinstalling Kinolet") : Updating ? T("Обновляю Kinolet", "Updating Kinolet") : T("Ставлю Kinolet", "Installing Kinolet")));
+        foreach (var (step, name) in new[] { (Step.Download, T("Скачать Kinolet", "Download Kinolet")), (Step.Certificate, T("Сделать сертификат", "Make the certificate")), (Step.Install, T("Поставить на телевизор", "Install on the TV")) })
         {
             var (mark, color) = step < _step ? ("✓", Good) : step == _step ? ("●", Accent) : ("○", Dim);
             Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new TextBlock { Text = mark, Foreground = color, Width = 20, FontSize = 18 }, Words(name, 18, step <= _step ? Ink : Dim, weight: step == _step ? FontWeight.SemiBold : FontWeight.Normal) } });

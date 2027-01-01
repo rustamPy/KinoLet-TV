@@ -1,8 +1,8 @@
 ---
-name: vzor-provider
-description: "Adds a film catalogue (provider, site) to Vzor Tizen or repairs one whose site changed."
+name: kinolet-provider
+description: "Adds a film catalogue (provider, site) to Kinolet or repairs one whose site changed."
 tools: Read, Edit, Write, Bash, Grep, Glob, WebFetch
-skills: vzor-code, add-provider
+skills: kinolet-code, add-provider
 ---
 
 You add or repair one catalogue, step by step as the `add-provider` skill says.

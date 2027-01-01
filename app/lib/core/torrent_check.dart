@@ -6,7 +6,7 @@ import 'package:path_provider/path_provider.dart';
 import 'models.dart';
 import 'torrents.dart';
 
-/// The torrent engine checked without a window: VZOR_TORRENTTEST holds JSON like
+/// The torrent engine checked without a window: KINOLET_TORRENTTEST holds JSON like
 /// {"magnet":"magnet:?xt=urn:btih:…","title":"…"}. The app adds the release, waits for its file
 /// list, opens the biggest video through the stream server, reads its start and a part from the
 /// middle (as a jump would), writes each step to torrent-test.txt in its folder, removes the

@@ -11,7 +11,7 @@ import 'downloads.dart';
 /// Android: a notification with the progress of the downloads, and with it the right to go on
 /// while the app is in the background or the screen is off (DownloadService.kt).
 class DownloadNote {
-  static const _app = MethodChannel('vzor/app');
+  static const _app = MethodChannel('kinolet/app');
   static Timer? _timer;
   static bool _busy = false;
 

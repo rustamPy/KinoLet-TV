@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
 /// Samsung TVs have no web view without a place on the screen: the site's tabs live under the app,
-/// covered by it (see [TizenTabsHost], the lowest layer of VzorApp).
+/// covered by it (see [TizenTabsHost], the lowest layer of KinoletApp).
 class TizenTabs {
   static final views = ValueNotifier<List<Widget>>(const []);
 

@@ -145,7 +145,7 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  late final player = Tizen.player(const PlayerConfiguration(title: 'Vzor', bufferSize: 64 << 20, logLevel: MPVLogLevel.warn));
+  late final player = Tizen.player(const PlayerConfiguration(title: 'Kinolet', bufferSize: 64 << 20, logLevel: MPVLogLevel.warn));
 
   /// mpv's own warnings for the stream being opened (why a link didn't open), a few per open.
   int _mpvLogLeft = 0;

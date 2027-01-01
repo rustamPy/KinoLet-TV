@@ -1,5 +1,5 @@
-name: vzor
-description: "Vzor для телевизоров Samsung (Tizen): фильмы, сериалы и аниме без рекламы"
+name: kinolet
+description: "Kinolet для телевизоров Samsung (Tizen): фильмы, сериалы и аниме без рекламы"
 publish_to: 'none'
 
 # Also in tizen/tizen-manifest.xml: change both.

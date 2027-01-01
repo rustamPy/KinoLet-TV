@@ -15,7 +15,7 @@ class Diag {
     try {
       final dir = await getApplicationSupportDirectory();
       // A self-check copy (see AutoTest) writes its own log: two copies run side by side.
-      final role = Platform.environment['VZOR_AUTOTEST'] == null ? null : RegExp(r'"role"\s*:\s*"(\w+)"').firstMatch(Platform.environment['VZOR_AUTOTEST']!)?.group(1);
+      final role = Platform.environment['KINOLET_AUTOTEST'] == null ? null : RegExp(r'"role"\s*:\s*"(\w+)"').firstMatch(Platform.environment['KINOLET_AUTOTEST']!)?.group(1);
       _file = File('${dir.path}/events${role == null ? '' : '-$role'}.jsonl');
       if (await _file!.exists() && await _file!.length() > 4 << 20) await _file!.writeAsString('');
       // Test builds on Android keep a copy where adb can read it: a report went out only every 4
@@ -33,14 +33,14 @@ class Diag {
 
   static int ms(DateTime since) => DateTime.now().difference(since).inMilliseconds;
 
-  /// Test builds (--dart-define=VZOR_ECHO=true, the TV emulator check) also print each event, so the
+  /// Test builds (--dart-define=KINOLET_ECHO=true, the TV emulator check) also print each event, so the
   /// device log shows what loaded and how long it took.
-  static const _echo = bool.fromEnvironment('VZOR_ECHO');
+  static const _echo = bool.fromEnvironment('KINOLET_ECHO');
 
   static void log(String c, String m, [Map<String, dynamic> data = const {}]) {
     final e = {'t': DateTime.now().toUtc().toIso8601String(), 'c': c, 'm': m, for (final k in data.keys) k: short(data[k])};
     // ignore: avoid_print
-    if (_echo) print('VZOR ${jsonEncode(e, toEncodable: (o) => '$o')}');
+    if (_echo) print('KINOLET ${jsonEncode(e, toEncodable: (o) => '$o')}');
     _recent.add(e);
     if (_recent.length > 300) _recent.removeAt(0);
     if (_file == null) return;

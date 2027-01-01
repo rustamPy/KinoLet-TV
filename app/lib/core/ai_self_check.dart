@@ -3,7 +3,7 @@ import 'diag.dart';
 import 'library.dart';
 import 'search.dart';
 
-/// The search and the AI search checked with no window: VZOR_AITEST holds the request. What was found
+/// The search and the AI search checked with no window: KINOLET_AITEST holds the request. What was found
 /// goes to the log ("selfcheck"). Nothing is taught to the shared base.
 class AiSelfCheck {
   static Future<void> run(String wish) async {

@@ -10,33 +10,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vzor/core/detail_cache.dart';
-import 'package:vzor/core/library.dart';
-import 'package:vzor/core/people.dart';
-import 'package:vzor/core/phone_login.dart';
-import 'package:vzor/core/profile.dart';
-import 'package:vzor/core/premium.dart';
-import 'package:vzor/core/settings.dart';
-import 'package:vzor/core/providers/site_provider.dart';
-import 'package:vzor/main.dart';
-import 'package:vzor/ui/avatar.dart';
-import 'package:vzor/ui/detail.dart';
-import 'package:vzor/ui/home.dart';
-import 'package:vzor/ui/library_screen.dart';
-import 'package:vzor/ui/people_screen.dart';
-import 'package:vzor/ui/phone_login.dart';
-import 'package:vzor/ui/player_host.dart';
-import 'package:vzor/ui/player_look.dart' show PlayerLook;
-import 'package:vzor/ui/rail.dart';
-import 'package:vzor/ui/settings_screen.dart';
-import 'package:vzor/ui/theme.dart';
-import 'package:vzor/ui/tv_home.dart';
-import 'package:vzor/ui/tv_keys.dart';
-import 'package:vzor/ui/widgets.dart';
+import 'package:kinolet/core/detail_cache.dart';
+import 'package:kinolet/core/library.dart';
+import 'package:kinolet/core/people.dart';
+import 'package:kinolet/core/phone_login.dart';
+import 'package:kinolet/core/profile.dart';
+import 'package:kinolet/core/premium.dart';
+import 'package:kinolet/core/settings.dart';
+import 'package:kinolet/core/providers/site_provider.dart';
+import 'package:kinolet/main.dart';
+import 'package:kinolet/ui/avatar.dart';
+import 'package:kinolet/ui/detail.dart';
+import 'package:kinolet/ui/home.dart';
+import 'package:kinolet/ui/library_screen.dart';
+import 'package:kinolet/ui/people_screen.dart';
+import 'package:kinolet/ui/phone_login.dart';
+import 'package:kinolet/ui/player_host.dart';
+import 'package:kinolet/ui/player_look.dart' show PlayerLook;
+import 'package:kinolet/ui/rail.dart';
+import 'package:kinolet/ui/settings_screen.dart';
+import 'package:kinolet/ui/theme.dart';
+import 'package:kinolet/ui/tv_home.dart';
+import 'package:kinolet/ui/tv_keys.dart';
+import 'package:kinolet/ui/widgets.dart';
 
 /// Walks the app in Kinolet's design with a remote, on invented titles and with no network.
-/// VZOR_SHOTS=folder writes every screen there; VZOR_ART=folder of pictures NN.webp fills the covers.
-final shots = Platform.environment['VZOR_SHOTS'], art = Platform.environment['VZOR_ART'];
+/// KINOLET_SHOTS=folder writes every screen there; KINOLET_ART=folder of pictures NN.webp fills the covers.
+final shots = Platform.environment['KINOLET_SHOTS'], art = Platform.environment['KINOLET_ART'];
 final _all = GlobalKey();
 late Directory _dir;
 HttpServer? _pictures;
@@ -136,7 +136,7 @@ extension on WidgetTester {
       view.reset();
       Orientation2.tv = false;
     });
-    await pumpWidget(RepaintBoundary(key: _all, child: const VzorApp()));
+    await pumpWidget(RepaintBoundary(key: _all, child: const KinoletApp()));
     await settle(3200); // the opening animation too
   }
 
@@ -217,11 +217,11 @@ void main() {
 
   setUpAll(() async {
     HttpOverrides.global = _Offline();
-    _dir = Directory.systemTemp.createTempSync('vzor-ui');
+    _dir = Directory.systemTemp.createTempSync('kinolet-ui');
     PathProviderPlatform.instance = _Paths();
     SharedPreferences.setMockInitialValues({});
-    PackageInfo.setMockInitialValues(appName: 'Vzor Tizen', packageName: 'x', version: '1.0.0', buildNumber: '1', buildSignature: '');
-    for (final c in ['com.llfbandit.app_links/messages', 'vzor/app']) {
+    PackageInfo.setMockInitialValues(appName: 'Kinolet', packageName: 'x', version: '1.0.0', buildNumber: '1', buildSignature: '');
+    for (final c in ['com.llfbandit.app_links/messages', 'kinolet/app']) {
       binding.defaultBinaryMessenger.setMockMethodCallHandler(MethodChannel(c), (_) async => null);
     }
     if (art != null) {

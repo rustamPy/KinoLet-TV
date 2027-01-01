@@ -1,6 +1,6 @@
 ---
 name: publish
-description: "Publish a new version of Vzor Tizen on GitHub - version, builds, tests, release. Use only when the user asks in so many words to publish or release a version, for example \"publish 1.0.7\"."
+description: "Publish a new version of Kinolet on GitHub - version, builds, tests, release. Use only when the user asks in so many words to publish or release a version, for example \"publish 1.0.7\"."
 ---
 
 # Publishing a version

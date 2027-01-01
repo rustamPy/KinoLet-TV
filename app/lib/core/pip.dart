@@ -11,7 +11,7 @@ import 'diag.dart';
 /// app's player plays, Apple's keeps pace with it quietly (see VzorPip in AppDelegate.swift), and
 /// iOS takes that one along when the app is left; back in the app the app's player goes on.
 class Pip {
-  static const _ch = MethodChannel('vzor/pip');
+  static const _ch = MethodChannel('kinolet/pip');
 
   /// The app is shown as that small window now: only the picture is drawn.
   static final on = ValueNotifier<bool>(false);

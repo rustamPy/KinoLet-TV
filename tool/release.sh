@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Everything a release of Vzor Tizen needs, on a Mac.
+# Everything a release of Kinolet needs, on a Mac.
 #   tool/release.sh check                     every test and the analyzer
 #   tool/release.sh prepare 1.0.7             the version, its commit, the builds, the tests, the signature
 #   tool/release.sh publish 1.0.7 notes.md    main, the release with its four files, the links
@@ -15,7 +15,7 @@ FLUTTER="$DEV/flutter-tizen/flutter/bin/flutter"
 DOTNET="${DOTNET:-$DEV/dotnet10/dotnet}"
 export DOTNET DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 export PATH="$DEV/tizen-studio/tools:$DEV/tizen-studio/tools/ide/bin:$DEV/dotnet:$DEV/flutter-tizen/bin:$PATH"
-VERSIONED=(app/pubspec.yaml app/tizen/tizen-manifest.xml installer/VzorInstaller.csproj installer/app.manifest)
+VERSIONED=(app/pubspec.yaml app/tizen/tizen-manifest.xml installer/KinoletInstaller.csproj installer/app.manifest)
 
 die() { echo "STOP: $*" >&2; exit 1; }
 
@@ -58,20 +58,20 @@ if old != v:
     assert key(v) > key(old), f'{v} is not newer than {old}'
     put('app/pubspec.yaml', r'^version: .*$', f'version: {v}+{int(build) + 1}')
 put('app/tizen/tizen-manifest.xml', r'(<manifest [^>]*?\bversion=")[^"]*', rf'\g<1>{v}')
-put('installer/VzorInstaller.csproj', r'<Version>[^<]*', f'<Version>{v}')
+put('installer/KinoletInstaller.csproj', r'<Version>[^<]*', f'<Version>{v}')
 put('installer/app.manifest', r'(<assemblyIdentity version=")[^"]*', rf'\g<1>{v}.0')
 P
 }
 
 prepare() {
-  local v=$1 tpk="installer/out/Vzor-Tizen-TV-$1.tpk"
+  local v=$1 tpk="installer/out/Kinolet-TV-$1.tpk"
   [ -z "$(changed)" ] || { changed; die "commit or put away these first"; }
   git fetch -q origin
   [ "$(git rev-list --count HEAD..origin/main)" = 0 ] || die "origin/main has commits that are not here"
   rm -f "installer/out/ready"
   bump "$v"
   git add "${VERSIONED[@]}"
-  git diff --cached --quiet || git commit -q -m "Vzor Tizen $v"
+  git diff --cached --quiet || git commit -q -m "Kinolet $v"
   mkdir -p "$LOGS"
   ./installer/build.sh > "$LOGS/installers.log" 2>&1 & local i=$!
   (cd app && flutter-tizen build tpk --device-profile tv --release > "$LOGS/tpk.log" 2>&1) || die "the .tpk: $LOGS/tpk.log"
@@ -84,7 +84,7 @@ prepare() {
   chmod 644 "$tpk"
   unzip -p "$tpk" tizen-manifest.xml | grep -q "version=\"$v\"" || die "another version in the .tpk"
   [ "$(unzip -l "$tpk" | grep -c 'signature.*\.xml')" = 2 ] || die "the .tpk is not signed"
-  python3 -c "import sys; sys.exit(sys.argv[1].encode('utf-16le') not in open('installer/out/Vzor-Tizen-windows.exe','rb').read())" "$v" \
+  python3 -c "import sys; sys.exit(sys.argv[1].encode('utf-16le') not in open('installer/out/Kinolet-windows.exe','rb').read())" "$v" \
     || die "another version in the Windows installer"
   echo "$v $(git rev-parse HEAD)" > installer/out/ready
   echo "ready: $v. Nothing is published yet."
@@ -103,9 +103,9 @@ publish() {
   git merge-base --is-ancestor origin/main HEAD || die "origin/main has commits that are not here"
   git push -q origin HEAD:main
   echo "main: $(git rev-parse --short HEAD). Uploading about 160 MB, it can take several minutes"
-  files=("Vzor-Tizen-TV-$v.tpk" Vzor-Tizen-mac-apple.dmg Vzor-Tizen-mac-intel.dmg Vzor-Tizen-windows.exe)
+  files=("Kinolet-TV-$v.tpk" Kinolet-mac-apple.dmg Kinolet-mac-intel.dmg Kinolet-windows.exe)
   cd installer/out
-  gh release create "v$v" -R "$REPO" --draft --target "$sha" --title "Vzor Tizen $v" --notes-file "$notes" "${files[@]}"
+  gh release create "v$v" -R "$REPO" --draft --target "$sha" --title "Kinolet $v" --notes-file "$notes" "${files[@]}"
   cmp <(gh release view "v$v" -R "$REPO" --json assets --jq '.assets[]|"\(.digest|sub("sha256:";""))  \(.name)"' | sort) \
     <(shasum -a 256 "${files[@]}" | sort) || die "a file arrived broken; v$v is still a draft"
   gh release edit "v$v" -R "$REPO" --draft=false --latest

@@ -484,7 +484,7 @@ class _Chromecast extends _Remote {
   final _in = BytesBuilder(copy: false);
   DateTime _heard = DateTime.now();
 
-  void _send(String to, String ns, Map<String, Object?> m) => _socket!.add(CastFrame.encode('vzor-0', to, ns, jsonEncode(m)));
+  void _send(String to, String ns, Map<String, Object?> m) => _socket!.add(CastFrame.encode('kinolet-0', to, ns, jsonEncode(m)));
 
   Future<Map> _request(String to, String ns, Map<String, Object?> m) {
     final id = ++_id;

@@ -4,10 +4,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/kinoton_auto.dart';
-import 'package:vzor/core/kinoton_line.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/ts_switch.dart';
+import 'package:kinolet/core/kinoton_auto.dart';
+import 'package:kinolet/core/kinoton_line.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/ts_switch.dart';
 
 const _perPiece = 150; // 6 s of 25 pictures
 

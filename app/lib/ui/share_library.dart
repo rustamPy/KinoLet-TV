@@ -97,7 +97,7 @@ class _ShareSheetState extends State<_ShareSheet> {
         ),
       ]);
     } else if (Supabase.isCustom) {
-      body = Text('Ссылки работают только с общим сервером Vzor, а у тебя подключён свой.', style: muted);
+      body = Text('Ссылки работают только с общим сервером, а у тебя подключён свой.', style: muted);
     } else if (loading) {
       body = const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
     } else if (s == null) {
@@ -147,7 +147,7 @@ class _ShareSheetState extends State<_ShareSheet> {
               onPressed: () {
                 final box = context.findRenderObject() as RenderBox?;
                 SharePlus.instance.share(ShareParams(
-                  text: 'Моё в Vzor: $link',
+                  text: 'Моё в Kinolet: $link',
                   sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
                 ));
               },

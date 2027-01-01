@@ -439,7 +439,7 @@ class AllohaClient {
     _liveController
         ?.evaluateJavascript(
           source: "(function(){var f=document.querySelector('iframe');"
-              "if(f&&f.contentWindow)f.contentWindow.postMessage({vzorStop:$id},'*');})()",
+              "if(f&&f.contentWindow)f.contentWindow.postMessage({kinoletStop:$id},'*');})()",
         )
         .catchError((_) => null);
   }
@@ -519,7 +519,7 @@ class AllohaClient {
     try {
       await c.evaluateJavascript(
         source: "(function(){var f=document.querySelector('iframe');"
-            "if(f&&f.contentWindow)f.contentWindow.postMessage({vzorFetch:{id:$id,url:${jsonEncode(url)}}},'*');})()",
+            "if(f&&f.contentWindow)f.contentWindow.postMessage({kinoletFetch:{id:$id,url:${jsonEncode(url)}}},'*');})()",
       );
       final r = await w.future;
       return r.status == 0 ? null : r;
@@ -566,7 +566,7 @@ class AllohaClient {
     c
         .evaluateJavascript(
           source: "(function(){var f=document.querySelector('iframe');"
-              "if(f&&f.contentWindow)f.contentWindow.postMessage({vzorWs:$m},'*');})()",
+              "if(f&&f.contentWindow)f.contentWindow.postMessage({kinoletWs:$m},'*');})()",
         )
         .catchError((_) => null);
     Diag.log('alloha', 'report', {'type': type, 'sec': t, 'key': live.containsKey('Accepts-Controls')});
@@ -616,17 +616,17 @@ class AllohaClient {
       // block on ACDN. Instead working() makes one on-demand fetch through the live WebView.
       const hook = r'''
 (function () {
-  if (window.__vzorHook) return;
-  window.__vzorHook = 1;
-  function send(t) { try { window.flutter_inappwebview.callHandler('vzorAcdn', t); } catch (e) {} }
+  if (window.__kinoletHook) return;
+  window.__kinoletHook = 1;
+  function send(t) { try { window.flutter_inappwebview.callHandler('kinoletAcdn', t); } catch (e) {} }
   var open = XMLHttpRequest.prototype.open, sendX = XMLHttpRequest.prototype.send;
-  XMLHttpRequest.prototype.open = function (m, u) { this.__vzorUrl = String(u); return open.apply(this, arguments); };
+  XMLHttpRequest.prototype.open = function (m, u) { this.__kinoletUrl = String(u); return open.apply(this, arguments); };
   XMLHttpRequest.prototype.send = function () {
     var x = this;
-    if (x.__vzorUrl && x.__vzorUrl.indexOf('/bnsi/') >= 0) {
+    if (x.__kinoletUrl && x.__kinoletUrl.indexOf('/bnsi/') >= 0) {
       x.addEventListener('load', function () {
         if (x.status !== 200) return;
-        try { window.__vzorBnsi = JSON.parse(x.responseText); } catch (e) {}
+        try { window.__kinoletBnsi = JSON.parse(x.responseText); } catch (e) {}
         send(x.responseText);
       });
     }
@@ -637,14 +637,14 @@ class AllohaClient {
   // with a key (edge_hash) the player puts into every stream request (Accepts-Controls, with a
   // fixed Authorizations). The app's player sends its own place through this socket (see
   // AllohaClient.report) and the same headers (see AllohaClient.live).
-  window.__vzorH = window.__vzorH || {};
+  window.__kinoletH = window.__kinoletH || {};
   function hdr(n, v) {
     var l = String(n).toLowerCase();
     // The socket's key goes to the stream pieces; a request's own one only until it is known.
-    if (l === 'authorizations') window.__vzorH.au = String(v);
-    else if (window.__vzorEdge) window.__vzorH.ac = window.__vzorEdge;
-    else window.__vzorH.ac = String(v);
-    try { window.flutter_inappwebview.callHandler('vzorAcdnHdr', String(n), String(v)); } catch (e) {}
+    if (l === 'authorizations') window.__kinoletH.au = String(v);
+    else if (window.__kinoletEdge) window.__kinoletH.ac = window.__kinoletEdge;
+    else window.__kinoletH.ac = String(v);
+    try { window.flutter_inappwebview.callHandler('kinoletAcdnHdr', String(n), String(v)); } catch (e) {}
   }
   var setH = XMLHttpRequest.prototype.setRequestHeader;
   XMLHttpRequest.prototype.setRequestHeader = function (n, v) {
@@ -657,11 +657,11 @@ class AllohaClient {
     var Wrapped = function (u, p) {
       var ws = p === undefined ? new WS(u) : new WS(u, p);
       if (String(u).indexOf('/ws/') >= 0) {
-        window.__vzorWs = ws;
+        window.__kinoletWs = ws;
         var sendW = ws.send;
-        function say(what, d) { try { window.flutter_inappwebview.callHandler('vzorAcdnWs', what, String(d).slice(0, 300)); } catch (e) {} }
+        function say(what, d) { try { window.flutter_inappwebview.callHandler('kinoletAcdnWs', what, String(d).slice(0, 300)); } catch (e) {} }
         ws.send = function (d) {
-          try { var o = JSON.parse(d); if (o && o.type) window.__vzorWsLast = o; } catch (e) {}
+          try { var o = JSON.parse(d); if (o && o.type) window.__kinoletWsLast = o; } catch (e) {}
           say('sent', d);
           return sendW.apply(ws, arguments);
         };
@@ -673,9 +673,9 @@ class AllohaClient {
           try {
             var o = JSON.parse(e.data);
             if (o && o.edge_hash) {
-              window.__vzorEdge = o.edge_hash;
-              window.__vzorH.ac = o.edge_hash;
-              try { window.flutter_inappwebview.callHandler('vzorAcdnHdr', 'Accepts-Controls', o.edge_hash, 'edge'); } catch (er2) {}
+              window.__kinoletEdge = o.edge_hash;
+              window.__kinoletH.ac = o.edge_hash;
+              try { window.flutter_inappwebview.callHandler('kinoletAcdnHdr', 'Accepts-Controls', o.edge_hash, 'edge'); } catch (er2) {}
             }
           } catch (er) {}
         });
@@ -690,17 +690,17 @@ class AllohaClient {
   // (see AllohaClient.fetchViaPlayer), with the headers ACDN's own player uses.
   var pulls = {};
   window.addEventListener('message', function (e) {
-    var stop = e.data && e.data.vzorStop;
+    var stop = e.data && e.data.kinoletStop;
     if (stop) { if (pulls[stop]) { pulls[stop].abort(); delete pulls[stop]; } return; }
-    var q = e.data && e.data.vzorFetch;
+    var q = e.data && e.data.kinoletFetch;
     if (!q) return;
     var ab = pulls[q.id] = new AbortController();
     var h = {};
-    if (window.__vzorH.ac) h['Accepts-Controls'] = window.__vzorH.ac;
-    if (window.__vzorH.au) h['Authorizations'] = window.__vzorH.au;
+    if (window.__kinoletH.ac) h['Accepts-Controls'] = window.__kinoletH.ac;
+    if (window.__kinoletH.au) h['Authorizations'] = window.__kinoletH.au;
     function back(status, type, b64) {
       delete pulls[q.id];
-      try { window.flutter_inappwebview.callHandler('vzorAcdnBody', q.id, status, type, b64); } catch (er) {}
+      try { window.flutter_inappwebview.callHandler('kinoletAcdnBody', q.id, status, type, b64); } catch (er) {}
     }
     // The body as it comes, telling how much is here.
     function body(r) {
@@ -712,7 +712,7 @@ class AllohaClient {
           var t = Date.now();
           if (x.done || t - told > 300) {
             told = t;
-            try { window.flutter_inappwebview.callHandler('vzorAcdnGot', q.id, n, total); } catch (er) {}
+            try { window.flutter_inappwebview.callHandler('kinoletAcdnGot', q.id, n, total); } catch (er) {}
           }
           if (!x.done) return step();
           var u = new Uint8Array(n), at = 0;
@@ -734,19 +734,19 @@ class AllohaClient {
   // In a Mac or iPhone web view ACDN's player plays HLS by itself and opens no socket: then the
   // socket is opened here, with the address and key its links answer carries (pnr, pnk).
   function frame(m, type) {
-    var b = window.__vzorWsLast || {};
+    var b = window.__kinoletWsLast || {};
     return JSON.stringify({type: type || m.type, current_time: m.t, resolution: m.res || b.resolution || '1080',
       track_id: m.track || b.track_id || '1', speed: 1, subtitle: b.subtitle === undefined ? -1 : b.subtitle, ts: Date.now()});
   }
   window.addEventListener('message', function (e) {
-    var m = e.data && e.data.vzorWs;
+    var m = e.data && e.data.kinoletWs;
     if (!m) return;
-    var ws = window.__vzorWs;
+    var ws = window.__kinoletWs;
     // Asked for a new one: after the network was gone the old socket stays "open" and says nothing.
-    if (m.fresh && ws) { try { ws.close(); } catch (er) {} ws = window.__vzorWs = null; }
+    if (m.fresh && ws) { try { ws.close(); } catch (er) {} ws = window.__kinoletWs = null; }
     if (ws && ws.readyState === 1) { ws.send(frame(m)); return; }
     if (ws && ws.readyState === 0) { ws.addEventListener('open', function () { ws.send(frame(m)); }); return; }
-    var b = window.__vzorBnsi;
+    var b = window.__kinoletBnsi;
     if (!b || !b.pnr || !b.pnk) return;
     ws = new window.WebSocket(b.pnr + (b.pnr.indexOf('?') >= 0 ? '&' : '?') + 'sid=' + encodeURIComponent(b.pnk));
     ws.addEventListener('open', function () {
@@ -759,7 +759,7 @@ class AllohaClient {
     window.fetch = function (i) {
       var u = String((i && i.url) || i), p = f.apply(this, arguments);
       if (u.indexOf('/bnsi/') >= 0) p.then(function (r) {
-        if (r.ok) r.clone().text().then(function (t) { try { window.__vzorBnsi = JSON.parse(t); } catch (e) {} send(t); });
+        if (r.ok) r.clone().text().then(function (t) { try { window.__kinoletBnsi = JSON.parse(t); } catch (e) {} send(t); });
       });
       return p;
     };
@@ -785,14 +785,14 @@ class AllohaClient {
         onWebViewCreated: (c) {
           capturedController = c;
           c.addJavaScriptHandler(
-            handlerName: 'vzorAcdnWs',
+            handlerName: 'kinoletAcdnWs',
             callback: (args) {
               Diag.log('alloha', 'ws', {'what': args.isEmpty ? null : args[0], 'data': args.length > 1 ? args[1] : null});
               return null;
             },
           );
           c.addJavaScriptHandler(
-            handlerName: 'vzorAcdnGot',
+            handlerName: 'kinoletAcdnGot',
             callback: (args) {
               if (args.length >= 3 && args.every((a) => a is num)) {
                 _progress[(args[0] as num).toInt()]?.call((args[1] as num).toInt(), (args[2] as num).toInt());
@@ -801,7 +801,7 @@ class AllohaClient {
             },
           );
           c.addJavaScriptHandler(
-            handlerName: 'vzorAcdnBody',
+            handlerName: 'kinoletAcdnBody',
             callback: (args) {
               if (args.length >= 4 && args[0] is num) {
                 final w = _fetches.remove((args[0] as num).toInt());
@@ -818,7 +818,7 @@ class AllohaClient {
             },
           );
           c.addJavaScriptHandler(
-            handlerName: 'vzorAcdnHdr',
+            handlerName: 'kinoletAcdnHdr',
             callback: (args) {
               if (args.length >= 2 && args[0] is String && args[1] is String) {
                 final name = (args[0] as String).toLowerCase() == 'authorizations' ? 'Authorizations' : 'Accepts-Controls';
@@ -832,7 +832,7 @@ class AllohaClient {
             },
           );
           c.addJavaScriptHandler(
-            handlerName: 'vzorAcdn',
+            handlerName: 'kinoletAcdn',
             callback: (args) {
               final t = args.isEmpty ? null : args.first;
               if (t is String && t.contains('hlsSource') && !gotJson.isCompleted) gotJson.complete(t);

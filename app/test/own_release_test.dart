@@ -2,9 +2,9 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:vzor/core/providers/site_provider.dart';
-import 'package:vzor/core/settings.dart';
-import 'package:vzor/core/updater.dart';
+import 'package:kinolet/core/providers/site_provider.dart';
+import 'package:kinolet/core/settings.dart';
+import 'package:kinolet/core/updater.dart';
 
 void main() {
   test('a newer release of this app is found, the same or an older one is not', () {

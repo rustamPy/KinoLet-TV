@@ -732,7 +732,7 @@ class Orientation2 {
     if (!Platform.isAndroid) return;
     var native = false;
     try {
-      native = await const MethodChannel('vzor/app').invokeMethod<bool>('isTv') ?? false;
+      native = await const MethodChannel('kinolet/app').invokeMethod<bool>('isTv') ?? false;
     } catch (_) {
       // An older app without that answer: the screen's shape alone.
     }

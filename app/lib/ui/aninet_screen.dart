@@ -140,7 +140,7 @@ class _AninetScreenState extends State<AninetScreen> {
           if (_in.searching)
             OutlinedButton(onPressed: _in.stop, child: const Text('Остановить'))
           else if (!_in.finished)
-            FilledButton(onPressed: _in.search, child: Text(started ? 'Искать дальше' : 'Найти их в Vzor')),
+            FilledButton(onPressed: _in.search, child: Text(started ? 'Искать дальше' : 'Найти их в Kinolet')),
           if (!_in.searching && chosen > 0)
             Padding(
               padding: const EdgeInsets.only(top: 6),

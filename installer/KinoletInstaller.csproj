@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Puts Vzor on a Samsung TV from a Mac or a Windows PC: finds the TV, makes its certificate, signs
+  <!-- Puts Kinolet on a Samsung TV from a Mac or a Windows PC: finds the TV, makes its certificate, signs
        and installs. The TV side is Apps2Samsung.Core (GPL-3.0), fetched by get-engine.sh. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <AssemblyName>VzorInstaller</AssemblyName>
+    <AssemblyName>KinoletInstaller</AssemblyName>
     <Version>1.0.7</Version>
-    <Product>Vzor Tizen Installer</Product>
+    <Product>Kinolet Installer</Product>
     <ApplicationIcon>icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <InvariantGlobalization>false</InvariantGlobalization>
@@ -24,7 +24,7 @@
   </ItemGroup>
   <ItemGroup>
     <AvaloniaResource Include="../app/assets/fonts/*.ttf" Link="fonts/%(Filename)%(Extension)" />
-    <AvaloniaResource Include="../brand/vzor-icon.png" Link="vzor-icon.png" />
+    <AvaloniaResource Include="../brand/kinolet-icon.png" Link="kinolet-icon.png" />
     <!-- Samsung's certificate authorities, which the made certificates are chained to. -->
     <EmbeddedResource Include="$(EnginePath)/Apps2Samsung.Desktop/Assets/TizenProfile/ca/vd_tizen_dev_author_ca.cer" LogicalName="ca.vd_tizen_dev_author_ca.cer" />
     <EmbeddedResource Include="$(EnginePath)/Apps2Samsung.Desktop/Assets/TizenProfile/ca/vd_tizen_dev_public2.crt" LogicalName="ca.vd_tizen_dev_public2.crt" />

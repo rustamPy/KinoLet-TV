@@ -3,8 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/cast.dart';
-import 'package:vzor/core/cast_server.dart';
+import 'package:kinolet/core/cast.dart';
+import 'package:kinolet/core/cast_server.dart';
 
 /// A DLNA set that does as real ones do: takes the address, reads the film from it, counts time.
 class FakeTv {
@@ -185,7 +185,7 @@ void main() {
           all = all.sublist(4 + n);
           final m = jsonDecode(text) as Map;
           heard['${m['type']}'] = m;
-          void say(Map<String, Object?> x) => s.add(CastFrame.encode('app', 'vzor-0', ns, jsonEncode({...x, 'requestId': m['requestId']})));
+          void say(Map<String, Object?> x) => s.add(CastFrame.encode('app', 'kinolet-0', ns, jsonEncode({...x, 'requestId': m['requestId']})));
           if (ns.endsWith('receiver')) {
             say({'type': 'RECEIVER_STATUS', 'status': {'volume': {'level': 0.5}, 'applications': [{'appId': 'CC1AD845', 'transportId': 'app', 'sessionId': 's1'}]}});
           } else if (ns.endsWith('media')) {

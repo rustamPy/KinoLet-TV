@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// The player keeps Vzor's own look (orange, the system's letters, a white frame under the remote)
+/// The player keeps Kinolet's own look (orange, the system's letters, a white frame under the remote)
 /// while the rest of the app wears Kinolet's. Its files take their colours from here.
 class AppColors {
   static const bg = Color(0xFF0D0D0F);

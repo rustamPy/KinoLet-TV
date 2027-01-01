@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/streams.dart';
-import 'package:vzor/core/torrents.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/streams.dart';
+import 'package:kinolet/core/torrents.dart';
 
 MediaDetail _detail() => MediaDetail(
       title: 'A', year: '2020', poster: '', country: '', genre: '', director: '', actors: '', quality: '', imdb: '', kp: '',

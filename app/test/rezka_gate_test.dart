@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/models.dart';
-import 'package:vzor/core/providers/rezka_gate.dart';
+import 'package:kinolet/core/models.dart';
+import 'package:kinolet/core/providers/rezka_gate.dart';
 
 const _ms = Duration(milliseconds: 1);
 RezkaGate _gate() => RezkaGate(gaps: {RezkaNeed.play: _ms * 5, RezkaNeed.look: _ms * 20, RezkaNeed.idle: _ms * 40}, rest: _ms * 150);

@@ -9,14 +9,14 @@ using Apps2Samsung.Models;
 using Apps2Samsung.Sdb;
 using Apps2Samsung.Services;
 using TizenSdb.SdbClient;
-using static VzorInstaller.Text;
+using static KinoletInstaller.Text;
 
-namespace VzorInstaller;
+namespace KinoletInstaller;
 
 /// <summary>A TV on the network and what still has to be done on it (None: ready).</summary>
 public sealed record Tv(string Ip, string Name, string Model, DevModeProblem Problem);
 
-/// <summary>Vzor Tizen on a TV and on GitHub. <paramref name="Known"/> is false when the TV did not list its apps.</summary>
+/// <summary>Kinolet on a TV and on GitHub. <paramref name="Known"/> is false when the TV did not list its apps.</summary>
 /// <param name="OnTv">The version installed; null: not installed.</param>
 /// <param name="Earlier">A Vzor under the ID used before com.rustampy.vzor-tizen: to the TV another app, so it is not updated.</param>
 /// <param name="Newest">The version on GitHub; null: could not be looked up.</param>
@@ -42,7 +42,7 @@ public interface IAsk
     void At(Step step, string note, double? part);
     /// <summary>Before the browser opens for the Samsung sign-in.</summary>
     Task SignInAsync(CancellationToken ct);
-    /// <summary>The TV has Vzor signed by someone else: only removing it, with its history, lets this one in.</summary>
+    /// <summary>The TV has Kinolet signed by someone else: only removing it, with its history, lets this one in.</summary>
     Task<bool> RemoveOldAsync();
 }
 
@@ -60,7 +60,7 @@ public sealed class Engine : IAsyncDisposable
     public Engine()
     {
         Settings.Prepare();
-        _http.DefaultRequestHeaders.UserAgent.ParseAdd("VzorInstaller");
+        _http.DefaultRequestHeaders.UserAgent.ParseAdd("KinoletInstaller");
         SdbTcpDevice.KeyDirectory = Settings.Folder;
     }
 
@@ -153,8 +153,8 @@ public sealed class Engine : IAsyncDisposable
                 return (a.GetProperty("browser_download_url").GetString()!, name, sha, (release.GetProperty("tag_name").GetString() ?? "").TrimStart('v'));
             }
         }
-        throw new InvalidOperationException(T("На GitHub пока нет Vzor Tizen для Samsung TV. Можно выбрать файл .tpk вручную.",
-            "GitHub has no Vzor Tizen for Samsung TV yet. You can choose a .tpk file by hand."));
+        throw new InvalidOperationException(T("На GitHub пока нет Kinolet для Samsung TV. Можно выбрать файл .tpk вручную.",
+            "GitHub has no Kinolet for Samsung TV yet. You can choose a .tpk file by hand."));
     }
 
     private async Task DownloadAsync(string to, IAsk ask, CancellationToken ct)
@@ -182,13 +182,13 @@ public sealed class Engine : IAsyncDisposable
             throw new InvalidOperationException(T("Файл скачался с ошибкой. Попробуй ещё раз.", "The download is damaged. Try again."));
     }
 
-    /// <summary>The whole way, from GitHub (or the given file) to Vzor open on the TV.</summary>
+    /// <summary>The whole way, from GitHub (or the given file) to Kinolet open on the TV.</summary>
     public async Task InstallAsync(Tv tv, string? file, IAsk ask, CancellationToken ct)
     {
-        var dir = Directory.CreateTempSubdirectory("vzor-installer-").FullName;
+        var dir = Directory.CreateTempSubdirectory("kinolet-installer-").FullName;
         try
         {
-            var package = Path.Combine(dir, "vzor.tpk");
+            var package = Path.Combine(dir, "kinolet.tpk");
             if (file is null) await DownloadAsync(package, ask, ct);
             else File.Copy(file, package);
 
@@ -213,7 +213,7 @@ public sealed class Engine : IAsyncDisposable
                     await installer.InstallAsync(tv.Ip, copy, profile,
                         stage: (s, percent) => ask.At(Step.Install, s switch
                         {
-                            InstallStage.Sign => T("Подписываю Vzor Tizen", "Signing Vzor Tizen"),
+                            InstallStage.Sign => T("Подписываю Kinolet", "Signing Kinolet"),
                             InstallStage.Open => T("Открываю на телевизоре", "Opening it on the TV"),
                             _ => T("Ставлю на телевизор", "Installing on the TV"),
                         }, percent / 100.0),

@@ -3,8 +3,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/main.dart' show navKey;
-import 'package:vzor/ui/player_host.dart';
+import 'package:kinolet/main.dart' show navKey;
+import 'package:kinolet/ui/player_host.dart';
 
 void main() {
   testWidgets('player opens full, back makes it small, expand and close work', (t) async {

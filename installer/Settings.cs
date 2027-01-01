@@ -1,13 +1,13 @@
 using System.Reflection;
 using Apps2Samsung.Configuration;
 
-namespace VzorInstaller;
+namespace KinoletInstaller;
 
 /// <summary>What the engine asks about an install. Most of it is for other apps and stays empty.</summary>
 public sealed class Settings : IAppConfig
 {
-    /// <summary>The certificate lives here: with it, the next Vzor installs over this one without a sign-in.</summary>
-    public static readonly string Folder = Environment.GetEnvironmentVariable("VZOR_INSTALLER_DIR") is { Length: > 0 } d
+    /// <summary>Under the app's earlier name, or everyone would have to sign in to Samsung again. The certificate lives here: with it, the next Kinolet installs over this one without a sign-in.</summary>
+    public static readonly string Folder = Environment.GetEnvironmentVariable("KINOLET_INSTALLER_DIR") is { Length: > 0 } d
         ? d
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "VzorInstaller");
 

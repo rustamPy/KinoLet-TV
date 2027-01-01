@@ -563,7 +563,7 @@ class _Loader {
   /// site answers with anything but the page (a "not a robot" check: that one has to be opened).
   Future<String?> _text(String url, {Map<String, String>? form}) async {
     final n = ++_texts;
-    await _js('window.__vzorText = null;'
+    await _js('window.__kinoletText = null;'
         'fetch(${jsonEncode(url)}, ${jsonEncode({
       'credentials': 'include',
       if (form != null) ...{
@@ -572,13 +572,13 @@ class _Loader {
         'body': Uri(queryParameters: form).query,
       },
     })})'
-        '.then(function (r) { return r.text().then(function (t) { window.__vzorText = {n: $n, ok: r.ok, s: r.status, t: t}; }); })'
-        '.catch(function (e) { window.__vzorText = {n: $n, ok: false, t: ""}; }); 0');
+        '.then(function (r) { return r.text().then(function (t) { window.__kinoletText = {n: $n, ok: r.ok, s: r.status, t: t}; }); })'
+        '.catch(function (e) { window.__kinoletText = {n: $n, ok: false, t: ""}; }); 0');
     final until = DateTime.now().add(const Duration(seconds: 20));
     while (DateTime.now().isBefore(until)) {
       await Future<void>.delayed(const Duration(milliseconds: 80));
-      final r = await _js('(function () { var v = window.__vzorText; if (!v || v.n !== $n) return "";'
-          ' window.__vzorText = null; return (v.ok ? "+" : "-") + (v.ok ? v.t : v.s || 0); })()');
+      final r = await _js('(function () { var v = window.__kinoletText; if (!v || v.n !== $n) return "";'
+          ' window.__kinoletText = null; return (v.ok ? "+" : "-") + (v.ok ? v.t : v.s || 0); })()');
       if (r is! String || r.isEmpty) continue;
       // Opened whole it would be asked once more, with all its parts.
       if (r[0] == '-' && Premium.isRezka(url) && SiteClient._busy(int.tryParse(r.substring(1)) ?? 0)) throw SiteError.busy;
@@ -596,7 +596,7 @@ class _Loader {
     final mute = Tizen.on && _before == null;
     // Marked: two searches differ only in the query, and the one before was taken for this one.
     try {
-      if (!mute) await _js('window.__vzorOld = 1');
+      if (!mute) await _js('window.__kinoletOld = 1');
     } catch (_) {}
     _loaded = Completer();
     var loaded = _loaded!;
@@ -624,7 +624,7 @@ class _Loader {
       }
       if (mute) continue; // its end is told by the view
       try {
-        final state = await _js('(window.__vzorOld ? "loading" : document.readyState) + "|" + location.href');
+        final state = await _js('(window.__kinoletOld ? "loading" : document.readyState) + "|" + location.href');
         final parts = '$state'.split('|');
         ready = parts.first != 'loading' && parts.length > 1 && parts[1] != 'about:blank' && _sameUrl(parts[1], url);
       } catch (_) {}
@@ -646,7 +646,7 @@ class _Loader {
   /// The view still holds the page before the one asked for.
   Future<bool> _old() async {
     try {
-      return await _js('window.__vzorOld ? "old" : "new"') == 'old';
+      return await _js('window.__kinoletOld ? "old" : "new"') == 'old';
     } catch (_) {
       return false;
     }

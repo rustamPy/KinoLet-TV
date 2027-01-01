@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:vzor/core/ai_memory.dart';
-import 'package:vzor/core/ai_search.dart';
-import 'package:vzor/core/library.dart';
-import 'package:vzor/core/models.dart';
+import 'package:kinolet/core/ai_memory.dart';
+import 'package:kinolet/core/ai_search.dart';
+import 'package:kinolet/core/library.dart';
+import 'package:kinolet/core/models.dart';
 
 MediaItem card(String title, String year) => MediaItem(url: 'u/$title/$year', title: title, year: year);
 
