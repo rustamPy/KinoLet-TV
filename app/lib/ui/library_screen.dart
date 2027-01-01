@@ -11,6 +11,7 @@ import 'aninet_screen.dart';
 import 'avatar.dart';
 import 'share_library.dart';
 import '../core/updater.dart';
+import 'phone_login.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -532,77 +533,82 @@ class _AccountScreenState extends State<AccountScreen> {
               OutlinedButton(onPressed: () => _go(false), child: const Text('Я нажал ссылку, войти')),
               TextButton(onPressed: a.resendCode, child: const Text('Отправить письмо ещё раз')),
               TextButton(onPressed: a.cancelPending, child: const Text('Другая почта')),
-            ] else ...[
-              const Text('Войди, чтобы «Моё» и история были одинаковыми на всех устройствах.',
-                  textAlign: TextAlign.center, style: TextStyle(color: AppColors.secondary)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: email,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                decoration: const InputDecoration(labelText: 'Почта', border: OutlineInputBorder()),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: password,
-                obscureText: true,
-                decoration: const InputDecoration(labelText: 'Пароль', border: OutlineInputBorder()),
-                onSubmitted: (_) => _go(creating),
-              ),
-              if (creating) ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: year,
-                  keyboardType: TextInputType.number,
-                  maxLength: 4,
-                  onChanged: (_) => setState(() => accepted = false),
-                  decoration: const InputDecoration(
-                      labelText: 'Год рождения', counterText: '', border: OutlineInputBorder(),
-                      helperText: 'Фильмы 16+ и 18+ открываются по нему. Другим он не виден'),
-                ),
-                if (_mark > 0)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: accepted,
-                    onChanged: (v) => setState(() => accepted = v == true),
-                    title: Text(ageWarning(_mark), style: const TextStyle(fontSize: 13)),
-                  )
-                else if (_year != null)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: Text('Фильмы 16+ и 18+ будут закрыты.', style: TextStyle(color: AppColors.secondary, fontSize: 13)),
-                  ),
-              ],
-              if (a.error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: Text(a.error!, style: const TextStyle(color: Colors.redAccent)),
-                ),
-              const SizedBox(height: 18),
-              // Keyed: a line of error or the birth year appearing above made these buttons anew, and
-              // the remote's focus jumped off them.
-              FilledButton(
-                  key: const ValueKey('go'),
-                  onPressed: () => _go(creating),
-                  child: Text(busy ? 'Секунду…' : creating ? 'Создать аккаунт' : 'Войти')),
-              const SizedBox(height: 8),
-              TextButton(
-                key: const ValueKey('creating'),
-                onPressed: busy
-                    ? null
-                    : () => setState(() {
-                          creating = !creating;
-                          a.error = null;
-                        }),
-                child: Text(creating ? 'У меня уже есть аккаунт' : 'Создать аккаунт'),
-              ),
-            ],
+            ] else if (Orientation2.tv && !creating)
+              PhoneLoginBeside(form: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: _form(a)))
+            else
+              ..._form(a),
           ]),
         );
       },
     );
   }
+
+  List<Widget> _form(Account a) => [
+      const Text('Войди, чтобы «Моё» и история были одинаковыми на всех устройствах.',
+          textAlign: TextAlign.center, style: TextStyle(color: AppColors.secondary)),
+      const SizedBox(height: 12),
+      TextField(
+        controller: email,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.next,
+        autocorrect: false,
+        decoration: const InputDecoration(labelText: 'Почта', border: OutlineInputBorder()),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: password,
+        obscureText: true,
+        decoration: const InputDecoration(labelText: 'Пароль', border: OutlineInputBorder()),
+        onSubmitted: (_) => _go(creating),
+      ),
+      if (creating) ...[
+        const SizedBox(height: 12),
+        TextField(
+          controller: year,
+          keyboardType: TextInputType.number,
+          maxLength: 4,
+          onChanged: (_) => setState(() => accepted = false),
+          decoration: const InputDecoration(
+              labelText: 'Год рождения', counterText: '', border: OutlineInputBorder(),
+              helperText: 'Фильмы 16+ и 18+ открываются по нему. Другим он не виден'),
+        ),
+        if (_mark > 0)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            controlAffinity: ListTileControlAffinity.leading,
+            value: accepted,
+            onChanged: (v) => setState(() => accepted = v == true),
+            title: Text(ageWarning(_mark), style: const TextStyle(fontSize: 13)),
+          )
+        else if (_year != null)
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('Фильмы 16+ и 18+ будут закрыты.', style: TextStyle(color: AppColors.secondary, fontSize: 13)),
+          ),
+      ],
+      if (a.error != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(a.error!, style: const TextStyle(color: Colors.redAccent)),
+        ),
+      const SizedBox(height: 18),
+      // Keyed: a line of error or the birth year appearing above made these buttons anew, and
+      // the remote's focus jumped off them.
+      FilledButton(
+          key: const ValueKey('go'),
+          onPressed: () => _go(creating),
+          child: Text(busy ? 'Секунду…' : creating ? 'Создать аккаунт' : 'Войти')),
+      const SizedBox(height: 8),
+      TextButton(
+        key: const ValueKey('creating'),
+        onPressed: busy
+            ? null
+            : () => setState(() {
+                  creating = !creating;
+                  a.error = null;
+                }),
+        child: Text(creating ? 'У меня уже есть аккаунт' : 'Создать аккаунт'),
+      ),
+      ];
 }
 

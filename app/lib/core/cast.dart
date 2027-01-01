@@ -56,7 +56,6 @@ class CastFinder {
               if (isHome(a.address)) a,
       ];
 
-  @visibleForTesting
   static bool isHome(String ip) {
     final p = ip.split('.').map(int.parse).toList();
     return p[0] == 10 || p[0] == 192 && p[1] == 168 || p[0] == 172 && p[1] >= 16 && p[1] < 32;
