@@ -50,6 +50,24 @@ public sealed class Engine : IAsyncDisposable
     public string? AddressFor(string? tvIp) =>
         (tvIp is null ? null : _network.GetLocalIpOnSubnetOf(tvIp)) ?? _network.GetLocalIPAddress();
 
+    /// A TV talks to one computer program at a time and resets everyone else's connection. Samsung's own
+    /// sdb (Tizen Studio) keeps running in the background and holding it, so it is asked to let go of
+    /// this TV. Without sdb on this computer nothing answers, and there is nothing to free.
+    internal static async Task FreeTvAsync(string ip)
+    {
+        try
+        {
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+            using var sdb = new System.Net.Sockets.TcpClient();
+            await sdb.ConnectAsync(System.Net.IPAddress.Loopback, 26099, stop.Token);
+            var ask = $"host:disconnect:{ip}:26101";
+            await sdb.GetStream().WriteAsync(System.Text.Encoding.ASCII.GetBytes($"{ask.Length:x4}{ask}"), stop.Token);
+            await sdb.GetStream().ReadExactlyAsync(new byte[4], stop.Token); // OKAY, or FAIL: not connected
+            await Task.Delay(500, stop.Token); // the TV needs a moment to notice
+        }
+        catch (Exception e) when (e is System.Net.Sockets.SocketException or IOException or OperationCanceledException) { }
+    }
+
     public async Task<List<Tv>> FindAsync(CancellationToken ct)
     {
         var found = await TizenDeveloperInfo.ScanAsync(_network, ct);
@@ -130,6 +148,7 @@ public sealed class Engine : IAsyncDisposable
             else File.Copy(file, package);
 
             ask.At(Step.Certificate, T("Читаю номер телевизора", "Reading the TV's ID"), null);
+            await FreeTvAsync(tv.Ip);
             var duid = await TizenDuidReader.ReadAsync(_sdb, tv.Ip);
             ct.ThrowIfCancellationRequested();
             var provisioning = new CertificateProvisioningService(new TizenCertificateService(_http, CertificateEndpoints.Default), new SamsungLogin());
