@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import 'widgets.dart';
 
@@ -9,14 +10,20 @@ import 'widgets.dart';
 /// up, its two wings open out of it, it moves aside and the name comes out next to it, a glint runs
 /// across, and the view flies through it into the app (already loading underneath).
 /// Plays once per launch, 2 s; only the end with reduced motion.
+///
+/// A TV is busy building the main page just then and showed none of it smoothly (02.01). There it
+/// waits on the dark screen until frames come in time, and what moves under it stands still.
 class Splash extends StatefulWidget {
   const Splash({super.key});
+
+  /// On screen on a TV: the app under it holds its own animations.
+  static final covers = ValueNotifier(false);
 
   @override
   State<Splash> createState() => _SplashState();
 }
 
-class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
+class _SplashState extends State<Splash> with TickerProviderStateMixin {
   static bool _played = false;
   late final AnimationController _c;
   bool _done = _played;
@@ -29,17 +36,38 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
     if (!_done) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (MediaQuery.of(context).disableAnimations) _c.value = 1700 / _total;
-        _c.forward().whenComplete(() {
-          if (mounted) setState(() => _done = true);
-        });
+        final still = MediaQuery.of(context).disableAnimations;
+        if (still) _c.value = 1700 / _total;
+        if (still || !Orientation2.tv) return _play();
+        Splash.covers.value = true;
+        _wait = createTicker(_calm)..start();
       });
     }
   }
 
+  void _play() => _c.forward().whenComplete(() {
+        Splash.covers.value = false;
+        if (mounted) setState(() => _done = true);
+      });
+
+  Ticker? _wait;
+  Duration _last = Duration.zero;
+  int _inTime = 0;
+
+  /// Half a second at least, then ten frames in a row in time; three seconds at most.
+  void _calm(Duration now) {
+    _inTime = (now - _last).inMilliseconds < 40 ? _inTime + 1 : 0;
+    _last = now;
+    if (now.inMilliseconds < 3000 && (now.inMilliseconds < 500 || _inTime < 10)) return;
+    _wait!.stop();
+    _play();
+  }
+
   @override
   void dispose() {
+    _wait?.dispose();
     _c.dispose();
+    Splash.covers.value = false;
     super.dispose();
   }
 
@@ -74,7 +102,7 @@ class _SplashState extends State<Splash> with SingleTickerProviderStateMixin {
                     wings: _in(t, 260, 860),
                     slide: _in(t, 840, 1170, Curves.easeInOutCubic),
                     write: _in(t, 1170, 1480, Curves.easeInOut),
-                    sheen: t < 1400 || t > 1740 ? null : _in(t, 1400, 1740, Curves.easeInOut),
+                    sheen: Orientation2.tv || t < 1400 || t > 1740 ? null : _in(t, 1400, 1740, Curves.easeInOut),
                   ),
                 ),
               ),
@@ -216,7 +244,8 @@ class _LogoPainter extends CustomPainter {
     canvas.save();
     canvas.scale(size.width / box.width);
     final area = box.inflate(600);
-    canvas.saveLayer(area, Paint());
+    // Only the glint needs a layer of its own, and that is dear on a TV.
+    if (sheen != null) canvas.saveLayer(area, Paint());
 
     canvas.save();
     final k = _alone + (1 - _alone) * slide;
@@ -251,8 +280,8 @@ class _LogoPainter extends CustomPainter {
             const [0, 0.5, 1],
           ),
       );
+      canvas.restore();
     }
-    canvas.restore();
     canvas.restore();
   }
 

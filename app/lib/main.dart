@@ -164,7 +164,11 @@ class KinoletApp extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (Tizen.on) const TizenTabsHost(),
-            PlayerHost(key: PlayerHost.hostKey, child: NotchStrip(child: child!)),
+            ValueListenableBuilder(
+              valueListenable: Splash.covers,
+              builder: (_, covers, app) => TickerMode(enabled: !covers, child: app!),
+              child: PlayerHost(key: PlayerHost.hostKey, child: NotchStrip(child: child!)),
+            ),
             const Positioned.fill(child: FocusRing()),
             const Positioned.fill(child: Splash()),
           ],
