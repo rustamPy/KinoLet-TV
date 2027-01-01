@@ -19,7 +19,7 @@ public sealed class App : Application
 {
     public override void Initialize()
     {
-        Name = "Vzor Installer";
+        Name = "Vzor Tizen Installer";
         RequestedThemeVariant = ThemeVariant.Dark;
         Styles.Add(new FluentTheme());
         Resources["SystemAccentColor"] = Color.Parse("#F5B342");

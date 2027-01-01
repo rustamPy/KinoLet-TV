@@ -42,7 +42,7 @@ public sealed class MainWindow : Window, IAsk
     /// <param name="live">False for tests: no network, pages are shown by hand.</param>
     public MainWindow(bool live = true)
     {
-        Title = "Vzor Installer";
+        Title = "Vzor Tizen Installer";
         Width = 560; Height = 700; MinWidth = 460; MinHeight = 560;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Back; Foreground = Ink; FontFamily = Sans; FontSize = 17;
@@ -57,7 +57,7 @@ public sealed class MainWindow : Window, IAsk
                 new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center,
-                    Children = { Words("Vzor", 28, Ink, Heading, FontWeight.Black), Words(T("Установка на Samsung TV", "Install on a Samsung TV"), 14, Dim) },
+                    Children = { Words("Vzor Tizen", 28, Ink, Heading, FontWeight.Black), Words(T("Установка на Samsung TV", "Install on a Samsung TV"), 14, Dim) },
                 },
             },
         };
@@ -92,8 +92,8 @@ public sealed class MainWindow : Window, IAsk
                 Add(Head(Tvs.Count == 0 ? T("Телевизор не найден", "No TV found") : T("Выбери телевизор", "Choose your TV")));
                 if (Tvs.Count == 0)
                     Add(Say(_engine?.Blocked == true
-                        ? T("macOS не пускает программу в домашнюю сеть. Открой Системные настройки → Конфиденциальность и безопасность → Локальная сеть, включи Vzor Installer и поищи ещё раз.",
-                            "macOS keeps this app out of your network. Open System Settings → Privacy & Security → Local Network, turn on Vzor Installer and search again.")
+                        ? T("macOS не пускает программу в домашнюю сеть. Открой Системные настройки → Конфиденциальность и безопасность → Локальная сеть, включи Vzor Tizen Installer и поищи ещё раз.",
+                            "macOS keeps this app out of your network. Open System Settings → Privacy & Security → Local Network, turn on Vzor Tizen Installer and search again.")
                         : T("Включи телевизор и проверь, что он в той же сети Wi-Fi. Нужен Samsung 2021 года или новее.",
                             "Turn the TV on and check that it uses the same Wi-Fi. It must be a Samsung from 2021 or later.")));
                 foreach (var tv in Tvs) Add(TvCard(tv));
@@ -105,22 +105,22 @@ public sealed class MainWindow : Window, IAsk
                 Add(Head(T("Войди в Samsung", "Sign in to Samsung")),
                     Say(T("Телевизор Samsung принимает только приложения с сертификатом, который сделан для него. Сертификат бесплатный и делается через твою учётную запись Samsung.",
                         "A Samsung TV only takes apps with a certificate made for it. The certificate is free and is made through your Samsung account.")),
-                    Say(T("Сейчас в браузере откроется страница Samsung. Войди там и вернись сюда. Vzor не видит твой пароль. Это нужно один раз, пока сертификат не закончится.",
-                        "Samsung's page will open in your browser. Sign in there and come back. Vzor never sees your password. You do this once, until the certificate expires.")),
+                    Say(T("Сейчас в браузере откроется страница Samsung. Войди там и вернись сюда. Vzor Tizen не видит твой пароль. Это нужно один раз, пока сертификат не закончится.",
+                        "Samsung's page will open in your browser. Sign in there and come back. Vzor Tizen never sees your password. You do this once, until the certificate expires.")),
                     Primary(T("Открыть страницу Samsung", "Open Samsung's page"), () => { Show(Page.Working); _signIn?.TrySetResult(); }),
                     Quiet(T("Отмена", "Cancel"), Cancel));
                 break;
             case Page.RemoveOld:
-                Add(Head(T("На телевизоре уже есть Vzor", "Vzor is already on this TV")),
+                Add(Head(T("На телевизоре уже есть старый Vzor", "An older Vzor is already on this TV")),
                     Say(T("Он подписан другим сертификатом, поэтому обновить его нельзя: сначала его нужно удалить.",
                         "It is signed with another certificate, so it can't be updated: it has to be removed first.")),
-                    Say(T("Вместе с ним сотрутся история и списки на телевизоре. Если ты вошёл в Vzor по почте, они вернутся после входа. Если нет, сначала войди в старом Vzor.",
-                        "Its history and lists on the TV go with it. If you signed in to Vzor by email, they come back after you sign in. If not, sign in on the old Vzor first."), Ink),
+                    Say(T("Вместе с ним сотрутся история и списки на телевизоре. Если ты вошёл в него по почте, они вернутся после входа. Если нет, сначала войди в старом Vzor.",
+                        "Its history and lists on the TV go with it. If you signed in to it by email, they come back after you sign in. If not, sign in on the old Vzor first."), Ink),
                     Primary(T("Не удалять", "Keep it"), () => _remove?.TrySetResult(false)),
                     Quiet(T("Удалить старый и поставить новый", "Remove the old one and install"), () => { Show(Page.Working); _remove?.TrySetResult(true); }));
                 break;
             case Page.Done:
-                Add(Head(T("Vzor установлен", "Vzor is installed")),
+                Add(Head(T("Vzor Tizen установлен", "Vzor Tizen is installed")),
                     Say(T($"Он открывается на телевизоре «{Chosen?.Name}». Потом ищи его в Apps.", $"It is opening on “{Chosen?.Name}”. Later, find it in Apps.")),
                     Say(T("Когда выйдет новая версия, открой эту программу и нажми «Установить» ещё раз. Списки и история останутся.",
                         "When a new version comes out, open this app and press Install again. Your lists and history stay.")),
@@ -141,9 +141,9 @@ public sealed class MainWindow : Window, IAsk
         if (tv.Problem == DevModeProblem.None)
         {
             Add(Head(T("Телевизор готов", "The TV is ready")), TvCard(tv),
-                Say(T("Программа скачает Vzor, сделает сертификат и поставит приложение. Не выключай телевизор.",
-                    "The app will download Vzor, make the certificate and install it. Keep the TV on.")),
-                Primary(T("Установить Vzor", "Install Vzor"), Install));
+                Say(T("Программа скачает Vzor Tizen, сделает сертификат и поставит приложение. Не выключай телевизор.",
+                    "The app will download Vzor Tizen, make the certificate and install it. Keep the TV on.")),
+                Primary(T("Установить Vzor Tizen", "Install Vzor Tizen"), Install));
             Add(File is null
                 ? Quiet(T("Установить из файла .tpk", "Install from a .tpk file"), PickFile)
                 : Small(T("Из файла: ", "From the file: ") + Path.GetFileName(File)), Quiet(T("Другой телевизор", "Another TV"), () => Show(Page.Tvs)));
@@ -173,8 +173,8 @@ public sealed class MainWindow : Window, IAsk
 
     private void Working()
     {
-        Add(Head(T("Ставлю Vzor", "Installing Vzor")));
-        foreach (var (step, name) in new[] { (Step.Download, T("Скачать Vzor", "Download Vzor")), (Step.Certificate, T("Сделать сертификат", "Make the certificate")), (Step.Install, T("Поставить на телевизор", "Install on the TV")) })
+        Add(Head(T("Ставлю Vzor Tizen", "Installing Vzor Tizen")));
+        foreach (var (step, name) in new[] { (Step.Download, T("Скачать Vzor Tizen", "Download Vzor Tizen")), (Step.Certificate, T("Сделать сертификат", "Make the certificate")), (Step.Install, T("Поставить на телевизор", "Install on the TV")) })
         {
             var (mark, color) = step < _step ? ("✓", Good) : step == _step ? ("●", Accent) : ("○", Dim);
             Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new TextBlock { Text = mark, Foreground = color, Width = 20, FontSize = 18 }, Words(name, 18, step <= _step ? Ink : Dim, weight: step == _step ? FontWeight.SemiBold : FontWeight.Normal) } });

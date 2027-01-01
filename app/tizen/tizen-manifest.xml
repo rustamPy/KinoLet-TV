@@ -2,7 +2,7 @@
 <manifest package="com.nanomolydev.vzor" version="3.0.2" api-version="6.0" xmlns="http://tizen.org/ns/packages">
     <profile name="tv"/>
     <ui-application appid="com.nanomolydev.vzor" exec="Runner.dll" type="dotnet" multiple="false" nodisplay="false" taskmanage="true">
-        <label>Vzor</label>
+        <label>Vzor Tizen</label>
         <icon>ic_launcher.png</icon>
         <metadata key="http://tizen.org/metadata/prefer_dotnet_aot" value="true"/>
         <metadata key="http://tizen.org/metadata/prefer_nuget_cache" value="true"/>

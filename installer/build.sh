@@ -15,10 +15,10 @@ for rid in "$@"; do
   "$DOTNET" publish VzorInstaller.csproj -c Release -r "$rid" --self-contained -o "$work/app" -v quiet \
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
   case $rid in
-    win-*) cp "$work/app/VzorInstaller.exe" out/Vzor-Installer-windows.exe ;;
+    win-*) cp "$work/app/VzorInstaller.exe" out/Vzor-Tizen-Installer-windows.exe ;;
     osx-*)
       name=$([ "$rid" = osx-arm64 ] && echo apple || echo intel)
-      app="$work/dmg/Vzor Installer.app"
+      app="$work/dmg/Vzor Tizen Installer.app"
       mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$work/i.iconset"
       cp "$work/app/VzorInstaller" "$app/Contents/MacOS/"
       for s in 16 32 128 256 512; do
@@ -30,7 +30,7 @@ for rid in "$@"; do
       # Without Apple's paid certificate: macOS asks once before the first start (see README).
       codesign --force --deep --sign - "$app"
       ln -s /Applications "$work/dmg/Applications"
-      hdiutil create -quiet -ov -volname "Vzor Installer" -srcfolder "$work/dmg" -format UDZO "out/Vzor-Installer-mac-$name.dmg"
+      hdiutil create -quiet -ov -volname "Vzor Tizen Installer" -srcfolder "$work/dmg" -format UDZO "out/Vzor-Tizen-Installer-mac-$name.dmg"
       ;;
   esac
   rm -rf "$work"

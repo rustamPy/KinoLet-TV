@@ -98,8 +98,8 @@ public sealed class SamsungLogin : ISamsungLoginService
             if (auth is not null) auth.state = state!;
         }
         var html = "<!doctype html><meta charset=utf-8><body style='background:#07080c;color:#f5efe4;font:22px sans-serif;text-align:center;padding-top:20vh'>"
-            + (auth is not null ? Text.T("Готово. Вернись в Vzor Installer, эту страницу можно закрыть.", "Done. Go back to Vzor Installer, you can close this page.")
-                : Text.T("Вход не удался. Вернись в Vzor Installer и попробуй снова.", "The sign-in failed. Go back to Vzor Installer and try again."));
+            + (auth is not null ? Text.T("Готово. Вернись в Vzor Tizen Installer, эту страницу можно закрыть.", "Done. Go back to Vzor Tizen Installer, you can close this page.")
+                : Text.T("Вход не удался. Вернись в Vzor Tizen Installer и попробуй снова.", "The sign-in failed. Go back to Vzor Tizen Installer and try again."));
         await stream.WriteAsync(Encoding.UTF8.GetBytes($"HTTP/1.1 {(auth is not null ? "200 OK" : "400 Bad Request")}\r\nContent-Type: text/html; charset=utf-8\r\n"
             + $"Content-Length: {Encoding.UTF8.GetByteCount(html)}\r\nConnection: close\r\n\r\n{html}"), ct);
         return auth;

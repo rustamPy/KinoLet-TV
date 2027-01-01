@@ -2,7 +2,7 @@
   <img src="brand/vzor-icon.png" width="128" height="128" alt="Vzor">
 </p>
 
-<h1 align="center">Vzor для Samsung TV</h1>
+<h1 align="center">Vzor Tizen</h1>
 
 <p align="center">
   <b>Бесплатное приложение для фильмов, сериалов, мультфильмов и аниме на телевизорах Samsung (Tizen).</b><br>
@@ -47,28 +47,28 @@
 
 Нужны телевизор Samsung **2021 года или новее** (Tizen 6.0+), компьютер в той же сети и бесплатная учётная запись Samsung. Проверено на QE65QN70F (2025, Tizen 10), другие модели не пробовали.
 
-1. Скачай **Vzor Installer** для своего компьютера:
+1. Скачай **Vzor Tizen Installer** для своего компьютера:
 
    | Компьютер | Файл |
    |---|---|
-   | Mac с чипом Apple (M1 и новее) | [Vzor-Installer-mac-apple.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Installer-mac-apple.dmg) |
-   | Mac с процессором Intel | [Vzor-Installer-mac-intel.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Installer-mac-intel.dmg) |
-   | Windows 10 и 11 | [Vzor-Installer-windows.exe](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Installer-windows.exe) |
+   | Mac с чипом Apple (M1 и новее) | [Vzor-Tizen-Installer-mac-apple.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-mac-apple.dmg) |
+   | Mac с процессором Intel | [Vzor-Tizen-Installer-mac-intel.dmg](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-mac-intel.dmg) |
+   | Windows 10 и 11 | [Vzor-Tizen-Installer-windows.exe](https://github.com/rustamPy/Vzor-Tizen/releases/latest/download/Vzor-Tizen-Installer-windows.exe) |
 
 2. Открой его. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
-3. Нажми «Установить Vzor». В первый раз откроется страница Samsung: войди там. Дальше программа сама сделает сертификат, подпишет Vzor и поставит его.
+3. Нажми «Установить Vzor Tizen». В первый раз откроется страница Samsung: войди там. Дальше программа сама сделает сертификат, подпишет Vzor и поставит его.
 
-Чтобы обновить Vzor, открой Vzor Installer и нажми «Установить Vzor» ещё раз.
+Чтобы обновить Vzor, открой Vzor Tizen Installer и нажми «Установить Vzor Tizen» ещё раз.
 
-**Компьютер предупреждает о неизвестной программе.** У Vzor Installer нет платной подписи Apple и Microsoft, поэтому в первый раз нужно разрешить его вручную.
+**Компьютер предупреждает о неизвестной программе.** У Vzor Tizen Installer нет платной подписи Apple и Microsoft, поэтому в первый раз нужно разрешить его вручную.
 
-- **Mac:** перетащи Vzor Installer в «Программы» и открой. Когда macOS откажет, зайди в Системные настройки → «Конфиденциальность и безопасность» и внизу нажми «Всё равно открыть». Когда программа спросит про локальную сеть, разреши: иначе она не найдёт телевизор.
+- **Mac:** перетащи Vzor Tizen Installer в «Программы» и открой. Когда macOS откажет, зайди в Системные настройки → «Конфиденциальность и безопасность» и внизу нажми «Всё равно открыть». Когда программа спросит про локальную сеть, разреши: иначе она не найдёт телевизор.
 - **Windows:** нажми «Подробнее» → «Выполнить в любом случае». Если спросит брандмауэр, разреши доступ в частных сетях.
 
-**Зачем вход в Samsung.** Телевизор принимает только приложения с сертификатом, сделанным для него, а выдаёт его Samsung. Вход идёт на странице Samsung в браузере, пароль Vzor Installer не видит. Сертификат хранится только на твоём компьютере.
+**Зачем вход в Samsung.** Телевизор принимает только приложения с сертификатом, сделанным для него, а выдаёт его Samsung. Вход идёт на странице Samsung в браузере, пароль Vzor Tizen Installer не видит. Сертификат хранится только на твоём компьютере.
 
 <details>
-<summary><b>Установить без Vzor Installer (для разработчиков)</b></summary>
+<summary><b>Установить без Vzor Tizen Installer (для разработчиков)</b></summary>
 
 Нужны:
 
@@ -105,7 +105,7 @@ flutter-tizen build tpk --device-profile tv --release
 sdb install build/tizen/tpk/com.nanomolydev.vzor-3.0.2.tpk
 ```
 
-Vzor появится в **Apps**.
+Vzor Tizen появится в **Apps**.
 
 **Если не получилось**
 
@@ -133,7 +133,7 @@ app/tizen/           сборка для Samsung: манифест, значок
 app/packages/        свои копии пакетов с правками (плеер и браузер Tizen и др.)
 app/macos/           запуск на Mac, чтобы посмотреть изменения без телевизора
 app/test/            тесты
-installer/           Vzor Installer: ставит Vzor на телевизор с Mac и Windows
+installer/           Vzor Tizen Installer: ставит Vzor на телевизор с Mac и Windows
 supabase/            база для своего сервера синхронизации
 brand/               знак и логотипы
 ```
@@ -154,7 +154,7 @@ flutter test
 
 [Проверка сборки](.github/workflows/tizen-test.yml) на GitHub запускается вручную. Её файл подписан временным сертификатом, на телевизор он не встанет.
 
-**Vzor Installer** написан на C# (Avalonia). С телевизором и сертификатами работает движок [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) (GPL-3.0), его скачивает `get-engine.sh`. Собрать на Mac с .NET 10:
+**Vzor Tizen Installer** написан на C# (Avalonia). С телевизором и сертификатами работает движок [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) (GPL-3.0), его скачивает `get-engine.sh`. Собрать на Mac с .NET 10:
 
 ```sh
 installer/build.sh
@@ -171,4 +171,4 @@ installer/build.sh
 - **За содержимое сайта отвечают его владельцы.** Если ты правообладатель, обращайся к сайту.
 - Все названия продуктов, логотипы и товарные знаки принадлежат их владельцам и используются только для обозначения.
 
-Основной проект: [nanomolydev/Vzor](https://github.com/nanomolydev/Vzor). Лицензия: [GPL-3.0](LICENSE), изменённые версии тоже обязаны оставаться открытыми. Vzor Installer использует код [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), © Patrick Stel и участники, GPL-3.0. Шрифт [Sofia Sans](app/assets/fonts/SofiaSans-OFL.txt): SIL Open Font License.
+Основной проект: [nanomolydev/Vzor](https://github.com/nanomolydev/Vzor). Лицензия: [GPL-3.0](LICENSE), изменённые версии тоже обязаны оставаться открытыми. Vzor Tizen Installer использует код [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung), © Patrick Stel и участники, GPL-3.0. Шрифт [Sofia Sans](app/assets/fonts/SofiaSans-OFL.txt): SIL Open Font License.

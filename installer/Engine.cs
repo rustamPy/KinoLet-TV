@@ -90,8 +90,8 @@ public sealed class Engine : IAsyncDisposable
                 return (a.GetProperty("browser_download_url").GetString()!, name, sha);
             }
         }
-        throw new InvalidOperationException(T("На GitHub пока нет Vzor для Samsung TV. Можно выбрать файл .tpk вручную.",
-            "GitHub has no Vzor for Samsung TV yet. You can choose a .tpk file by hand."));
+        throw new InvalidOperationException(T("На GitHub пока нет Vzor Tizen для Samsung TV. Можно выбрать файл .tpk вручную.",
+            "GitHub has no Vzor Tizen for Samsung TV yet. You can choose a .tpk file by hand."));
     }
 
     private async Task DownloadAsync(string to, IAsk ask, CancellationToken ct)
@@ -149,7 +149,7 @@ public sealed class Engine : IAsyncDisposable
                     await installer.InstallAsync(tv.Ip, copy, profile,
                         stage: (s, percent) => ask.At(Step.Install, s switch
                         {
-                            InstallStage.Sign => T("Подписываю Vzor", "Signing Vzor"),
+                            InstallStage.Sign => T("Подписываю Vzor Tizen", "Signing Vzor Tizen"),
                             InstallStage.Open => T("Открываю на телевизоре", "Opening it on the TV"),
                             _ => T("Ставлю на телевизор", "Installing on the TV"),
                         }, percent / 100.0),
