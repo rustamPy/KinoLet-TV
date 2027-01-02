@@ -3,7 +3,8 @@
 # each test whether the app is alive in the same process, what memory it holds (with its web views)
 # and what the TV has left. Results: $1/results.md, pictures and the log next to it.
 # Few pages of the site are opened, one at a time.
-out=${1:-stress}; mkdir -p "$out"
+out=${1:-stress}; part=$2 # browse, films; empty: both, one after the other
+mkdir -p "$out"
 app=com.rustampy.kinolet.tv
 apk=$(ls out/*.apk | head -1)
 sh() { adb shell "$@" 2>/dev/null | tr -d '\r'; }
@@ -40,6 +41,8 @@ home() { for i in 1 2 3 4 5; do sh dumpsys window | grep -q "mCurrentFocus.*$app
 t=; for i in 1 2 3; do adb shell am force-stop $app; sleep 2; t="$t $(launch)"; sleep 6; done
 sleep 20; before=$(pid); row cold-start "first frame, ms:$t"
 
+if [ "$part" != films ]; then
+
 key KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN
 for i in $(seq 6); do key $(printf 'KEYCODE_DPAD_RIGHT %.0s' $(seq 10)); sleep 2; done
 sleep 6; row shelf-60-right "pages of the site read: $(events page)"
@@ -51,6 +54,20 @@ home; key KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN; sleep 1
 for i in $(seq 8); do key KEYCODE_DPAD_CENTER; sleep 7; key KEYCODE_BACK; sleep 1; key KEYCODE_DPAD_RIGHT; sleep 1; done
 row open-8-films "failed pages: $(events page-failed)"
 
+for i in $(seq 10); do key KEYCODE_HOME; sleep 1; launch >/dev/null; sleep 1; done
+sleep 4; row leave-return-10 ""
+
+sh svc wifi disable; sh svc data disable; sleep 3
+key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 15; row no-internet "a film opened with no network"
+sh svc wifi enable; sh svc data enable; sleep 12; key KEYCODE_BACK; sleep 1; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 18; row internet-back ""
+
+home; adb shell monkey -p $app -s 42 --throttle 250 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-nav 30 --pct-majornav 70 300 > "$out/monkey.txt" 2>&1
+sleep 5; row random-300-keys "$(grep -E 'CRASH|NOT RESPONDING|finished' "$out/monkey.txt" | head -1 | tr -d '/|')"
+
+fi
+if [ "$part" != browse ]; then
+
+key KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN; sleep 1
 for i in 1 2 3; do
   key KEYCODE_DPAD_CENTER; sleep 14; key KEYCODE_DPAD_CENTER; sleep 30; shot "film-$i-a"; sleep 4
   row "film-$i" "films that began to play so far: $(events playing), errors: $(events error)"
@@ -63,18 +80,9 @@ for i in 1 2 3; do
 done
 sleep 8; row after-films "memory given back"
 
-for i in $(seq 10); do key KEYCODE_HOME; sleep 1; launch >/dev/null; sleep 1; done
-sleep 4; row leave-return-10 ""
-
 sh am send-trim-memory $app RUNNING_CRITICAL; sleep 5; row memory-alarm "Android asked for memory back"
 
-sh svc wifi disable; sh svc data disable; sleep 3
-key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 15; row no-internet "a film opened with no network"
-sh svc wifi enable; sh svc data enable; sleep 12; key KEYCODE_BACK; sleep 1; key KEYCODE_DPAD_RIGHT; key KEYCODE_DPAD_CENTER; sleep 18; row internet-back ""
-
-home; adb shell monkey -p $app -s 42 --throttle 250 --pct-touch 0 --pct-motion 0 --pct-trackball 0 --pct-syskeys 0 --pct-appswitch 0 --pct-anyevent 0 --pct-nav 30 --pct-majornav 70 300 > "$out/monkey.txt" 2>&1
-sleep 5; row random-300-keys "$(grep -E 'CRASH|NOT RESPONDING|finished' "$out/monkey.txt" | head -1 | tr -d '/|')"
-
+fi
 home; sleep 20; p=$(pid); a=$(ticks "$p"); sleep 20; b=$(ticks "$p"); row idle "processor while nothing is done: $(( (b-a) * 100 / 2000 ))% of one core"
 
 kill $log

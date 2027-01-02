@@ -158,6 +158,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// Once per launch, or the two ways of showing the picture could take turns for ever.
   static bool _voSwitched = false;
 
+  /// This player is being replaced by one that shows the picture the other way: its errors say nothing.
+  bool _voLeaving = false;
+
   /// What mpv may hold ahead. A weak TV closes the app for more.
   static final _ahead = (Tizen.light ? 20 : 96) << 20;
   late int index = widget.start;
@@ -2136,9 +2139,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // The other way round where the TV has no decoder of its own for the film.
       final plain = Settings.shared.plainVideo;
       if (Platform.isAndroid && !_voSwitched &&
-          l.text.contains(plain ? 'Cannot convert decoder/filter output' : 'initializing the selected video_out')) {
-        _voSwitched = true;
-        Settings.shared.setPlainVideo(!plain);
+          (plain
+              // The decoder refused the film: a lower quality (tried twice before) is refused as well.
+              ? l.text.contains('Cannot convert decoder/filter output') || l.prefix == 'vd' && l.text.contains('Could not open codec')
+              : l.text.contains('initializing the selected video_out'))) {
+        _voSwitched = _voLeaving = true;
+        // Away from the TV's own decoder only until the app is closed: it may have been busy just
+        // once, and the other way is the slow one on a weak TV.
+        plain ? Settings.shared.plainVideo = false : Settings.shared.setPlainVideo(true);
         Diag.log('player', 'vo-fallback', {'to': plain ? 'gpu' : 'mediacodec_embed'});
         final again = widget;
         Future.delayed(const Duration(milliseconds: 300), () => PlayerHost.open(again));
@@ -2156,6 +2164,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
           () => Diag.log('player', 'volume', {'now': v.round(), 'film': _filmVolume.round(), 'duck': _volume.round()}));
     }));
     subs.add(player.stream.error.listen((e) {
+      if (_voLeaving) return;
       if (e.contains('Failed to open')) _brokeAt = DateTime.now();
       if (_inPlayer != current) {
         Diag.log('player', 'error-stale', {'from': _inPlayer?.label, 'error': e});
@@ -2327,7 +2336,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await p.setProperty('demuxer-max-bytes', '$_ahead');
       await p.setProperty('cache', 'yes');
       await p.setProperty('cache-secs', '120');
-      if (Tizen.light) await p.setProperty('demuxer-max-back-bytes', '${4 << 20}');
+      if (Tizen.light) {
+        await p.setProperty('demuxer-max-back-bytes', '${4 << 20}');
+        await p.setProperty('cache-on-disk', 'no'); // a TV's storage is slow and nearly full
+      }
       if (Platform.isLinux || Tizen.light) {
         // Linux computers are often weak laptops on built-in graphics, and the picture goes to the
         // screen through Flutter. mpv's default sharp scaling (lanczos, linear light, dither) cost

@@ -40,7 +40,7 @@ jobs:
       # The same app is not built twice: a change of the tests alone starts them at once.
       - uses: actions/cache@v6
         id: built
-        with: { path: out, key: "apk-${{ matrix.name }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('app/**', '!app/test/**') }}" }
+        with: { path: out, key: "apk-${{ matrix.name }}-${{ env.FLUTTER_VERSION }}-${{ hashFiles('app/lib/**', 'app/assets/**', 'app/packages/**', 'app/third_party/**', 'app/android/**', 'app/pubspec.*') }}" }
       - uses: actions/setup-java@v6
         if: steps.built.outputs.cache-hit != 'true'
         with: { distribution: temurin, java-version: '17', cache: gradle }
@@ -68,8 +68,10 @@ jobs:
       matrix:
         include:
           - { name: tv, ram: 1024, cores: 2, script: tv-check.sh }
-          - { name: stress-weak, ram: 1024, cores: 2, script: tv-stress.sh }
-          - { name: stress-weakest, ram: 768, cores: 1, script: tv-stress.sh }
+          - { name: stress-weak-browse, ram: 1024, cores: 2, script: tv-stress.sh, part: browse }
+          - { name: stress-weak-films, ram: 1024, cores: 2, script: tv-stress.sh, part: films }
+          - { name: stress-weakest-browse, ram: 768, cores: 1, script: tv-stress.sh, part: browse }
+          - { name: stress-weakest-films, ram: 768, cores: 1, script: tv-stress.sh, part: films }
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ github.event.inputs.ref }}' }
@@ -100,7 +102,7 @@ jobs:
           script: |
             dotnet check/AdbCheck.dll install out/Kinolet-android-tv-emulator.apk
             bash .github/tv-weak.sh ${{ matrix.ram }}
-            bash .github/${{ matrix.script }} tvshots
+            bash .github/${{ matrix.script }} tvshots ${{ matrix.part }}
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: '${{ matrix.name }}', path: tvshots, if-no-files-found: ignore }
