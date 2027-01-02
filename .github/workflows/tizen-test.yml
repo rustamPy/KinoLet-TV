@@ -29,9 +29,9 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { ref: '${{ github.event.inputs.ref }}' }
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with: { dotnet-version: '8.0.x' }
       - name: Tizen SDK
         run: |
@@ -64,7 +64,7 @@ jobs:
           echo tizen | gnome-keyring-daemon --unlock &&
           flutter-tizen build tpk --device-profile tv --release"
           find build/tizen -name '*.tpk' -exec ls -la {} +
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: kinolet-samsung-tv
           path: app/build/tizen/tpk/*.tpk
