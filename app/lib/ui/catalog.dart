@@ -7,6 +7,7 @@ import '../core/premium.dart';
 import '../core/site.dart';
 import '../core/search.dart';
 import 'ai_screen.dart';
+import 'evening_screen.dart';
 import 'theme.dart';
 import 'tv_keys.dart';
 import 'widgets.dart';
@@ -19,6 +20,17 @@ class CatalogList extends StatelessWidget {
     return ListView(
         padding: const EdgeInsets.only(bottom: 24),
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: ActionChip(
+                avatar: const Icon(CupertinoIcons.sparkles, size: 16),
+                label: const Text('Что посмотреть вечером'),
+                onPressed: () => openEvening(context),
+              ),
+            ),
+          ),
           for (final g in SiteClient.provider.groups) ...[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),

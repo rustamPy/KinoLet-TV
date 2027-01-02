@@ -12,6 +12,8 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:kinolet/core/tizen.dart';
 import 'package:kinolet/core/detail_cache.dart';
+import 'package:kinolet/core/evening.dart';
+import 'package:kinolet/core/models.dart';
 import 'package:kinolet/core/library.dart';
 import 'package:kinolet/core/people.dart';
 import 'package:kinolet/core/phone_login.dart';
@@ -22,6 +24,7 @@ import 'package:kinolet/core/providers/site_provider.dart';
 import 'package:kinolet/main.dart';
 import 'package:kinolet/ui/avatar.dart';
 import 'package:kinolet/ui/detail.dart';
+import 'package:kinolet/ui/evening_screen.dart';
 import 'package:kinolet/ui/home.dart';
 import 'package:kinolet/ui/library_screen.dart';
 import 'package:kinolet/ui/people_screen.dart';
@@ -268,7 +271,7 @@ void main() {
     expect(find.byType(TvHome), findsOneWidget);
     expect(find.text('Главное сегодня'), findsOneWidget);
     await t.shot('tv-home');
-    await t.remote([right, right]); // the second button, then the next featured title
+    await t.remote([right, right, right]); // past the third button, the next featured title
     expect(find.text(_names[1]), findsWidgets);
     // Down: the shelf's first card, its words above.
     await t.remote([down]);
@@ -303,6 +306,41 @@ void main() {
     // Back goes up to the featured title before anything else.
     await t.back();
     expect(find.text('Главное сегодня'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await t.close();
+  });
+
+  _walk('what to watch tonight: the choices, three titles, others', (t) async {
+    final site = Evening.site;
+    addTearDown(() => Evening.site = site);
+    Evening.site = (path, n, sort) async => PageData(
+        cards: [for (var i = 0; i < 10; i++) MediaItem.fromJson({..._item(200 + n * 10 + i), 'year': '2015', 'kp': '8.${i % 10}'})],
+        carousel: const [],
+        next: n < 2);
+    await t.open();
+    await t.remote([right, right, ok]);
+    expect(find.byType(EveningScreen), findsOneWidget);
+    await t.shot('tv-evening');
+    await t.go(find.widgetWithText(ChoiceChip, 'Драма'));
+    expect(t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Драма')).selected, isTrue);
+    await t.shot('tv-evening-genre');
+    await t.go(find.text('Подобрать'));
+    await t.settle();
+    expect(find.byType(PosterCard), findsNWidgets(3));
+    await t.shot('tv-evening-found');
+    final before = [for (final c in t.widgetList<PosterCard>(find.byType(PosterCard))) c.item.url];
+    // The remote is on the first of them already; its page opens, Back comes back to the three.
+    await t.remote([ok]);
+    expect(find.byType(DetailScreen), findsOneWidget);
+    await t.back();
+    expect(find.byType(EveningScreen), findsOneWidget);
+    await t.go(find.text('Другие'));
+    await t.settle();
+    final after = [for (final c in t.widgetList<PosterCard>(find.byType(PosterCard))) c.item.url];
+    expect(after, hasLength(3));
+    expect(after.toSet().intersection(before.toSet()), isEmpty);
+    await t.back();
+    expect(find.byType(TvHome), findsOneWidget);
     expect(t.takeException(), isNull);
     await t.close();
   });

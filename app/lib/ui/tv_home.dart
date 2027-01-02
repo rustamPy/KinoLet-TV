@@ -42,9 +42,12 @@ class TvShelf {
 /// page holds one focus and keeps its own row and column, so moving along a shelf redraws two cards
 /// and the focus can't get lost in a card that was recycled.
 class TvHome extends StatefulWidget {
-  const TvHome({super.key, required this.featured, required this.shelves});
+  const TvHome({super.key, required this.featured, required this.shelves, this.onEvening});
   final List<MediaItem> featured;
   final List<TvShelf> shelves;
+
+  /// "What to watch": the third button under the featured title.
+  final VoidCallback? onEvening;
 
   @override
   State<TvHome> createState() => _TvHomeState();
@@ -140,6 +143,7 @@ class _TvHomeState extends State<TvHome> {
   }
 
   void _press(int button) {
+    if (button == 2) return widget.onEvening?.call();
     final x = _item;
     if (x == null) return;
     // In the list already: its page has the choice what to do with it.
@@ -182,7 +186,7 @@ class _TvHomeState extends State<TvHome> {
       case LogicalKeyboardKey.arrowLeft || LogicalKeyboardKey.arrowRight:
         final by = k == LogicalKeyboardKey.arrowLeft ? -1 : 1, s = _shelf;
         if (s == null) {
-          if (_button + by case final to when to >= 0 && to < 2) {
+          if (_button + by case final to when to >= 0 && to < (widget.onEvening == null ? 2 : 3)) {
             setState(() => _button = to);
           } else if (by > 0) {
             if (!again) _nextFeatured();
@@ -305,14 +309,26 @@ class _TvHomeState extends State<TvHome> {
       ],
       if (_top) ...[
         const SizedBox(height: 22),
-        Row(children: [
+        // Three buttons and the dots are wider than the words above.
+        SizedBox(
+          height: 46,
+          child: OverflowBox(
+            maxWidth: 900,
+            alignment: Alignment.centerLeft,
+            child: Row(children: [
           GlassButton('Смотреть', icon: CupertinoIcons.play_fill, on: on && _button == 0, onTap: () => _press(0)),
           const SizedBox(width: 12),
           GlassButton(listed?.title ?? 'В мой список',
               icon: listed == null ? CupertinoIcons.add : CupertinoIcons.checkmark, on: on && _button == 1, onTap: () => _press(1)),
+          if (widget.onEvening != null) ...[
+            const SizedBox(width: 12),
+            GlassButton('Что посмотреть?', icon: CupertinoIcons.sparkles, on: on && _button == 2, onTap: () => _press(2)),
+          ],
           const SizedBox(width: 24),
           Dots(count: widget.featured.length.clamp(0, 12), at: _hero % widget.featured.length),
-        ]),
+            ]),
+          ),
+        ),
       ],
     ]);
   }

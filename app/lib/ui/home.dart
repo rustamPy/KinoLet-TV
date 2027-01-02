@@ -14,6 +14,7 @@ import '../core/site.dart';
 import '../core/suggest.dart';
 import 'library_screen.dart';
 import 'art.dart';
+import 'evening_screen.dart';
 import 'theme.dart';
 import 'tv_home.dart';
 import 'widgets.dart';
@@ -251,7 +252,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   final own = this.own, p = Premium.shared;
                   // Nothing but paid titles on it: no shelf.
                   bool any(List<MediaItem> x) => p.shown(x).isNotEmpty || p.waiting(x);
-                  return TvHome(featured: _top, shelves: [
+                  return TvHome(featured: _top, onEvening: () => openEvening(context), shelves: [
                     if (h.isNotEmpty) TvShelf('Продолжить просмотр', watched: h.take(15).toList(), onAll: _openHistory),
                     if (any(own.forYou)) TvShelf('Для тебя', items: Premium.shared.shown(own.forYou)),
                     if (any(own.newFilms)) TvShelf('Новое кино', items: Premium.shared.shown(own.newFilms)),
