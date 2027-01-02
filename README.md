@@ -5,7 +5,7 @@
 <h1 align="center">Kinolet (Кинолёт)</h1>
 
 <p align="center">
-  Фильмы, сериалы, мультфильмы и аниме на телевизорах Samsung.<br>
+  Фильмы, сериалы, мультфильмы и аниме на телевизорах Samsung и Android TV.<br>
   Бесплатно, без рекламы, с открытым кодом. Управляется обычным пультом.
 </p>
 
@@ -20,7 +20,10 @@
 
 # Установка
 
-Нужны телевизор Samsung **2021 года или новее** (Tizen 6.0+), компьютер в той же сети и бесплатная учётная запись Samsung.
+Нужны компьютер в той же сети и один из телевизоров:
+
+- **Samsung** 2021 года или новее (Tizen 6.0+) и бесплатная учётная запись Samsung.
+- **Android TV** или приставка с Android 7 или новее: Xiaomi, TCL, Sony и другие. Подходят и старые, слабые модели, учётная запись не нужна.
 
 # Mac
 
@@ -44,8 +47,8 @@ irm https://raw.githubusercontent.com/rustamPy/KinoLet-TV/main/install.ps1 | iex
 
 # Дальше в установщике
 
-1. Он найдёт телевизор и покажет, как включить на нём режим разработчика.
-2. Нажми «Установить Kinolet» и войди в Samsung на открывшейся странице. Остальное программа сделает сама.
+1. Он сам найдёт телевизор, поймёт, Samsung это или Android TV, и покажет, что на нём включить.
+2. Нажми «Установить Kinolet». На Samsung войди в учётную запись на открывшейся странице, на Android TV разреши отладку на экране телевизора. Остальное программа сделает сама.
 
 Без команды: [Mac с чипом Apple](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-mac-apple.dmg) · [Mac с Intel](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-mac-intel.dmg) · [Windows 10 и 11](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-windows.exe)
 
@@ -59,6 +62,7 @@ irm https://raw.githubusercontent.com/rustamPy/KinoLet-TV/main/install.ps1 | iex
 
 ## Что умеет
 
+- «Что посмотреть вечером»: выбери жанр, год и рейтинг, получи три фильма, которых ещё не видел.
 - Два каталога: Kinogo и HDRezka, переключаются в настройках.
 - Выбор озвучки, качества и субтитров, следующая серия включается сама.
 - Списки, оценки и история, вход с телефона по QR-коду, совместный просмотр.
@@ -66,8 +70,8 @@ irm https://raw.githubusercontent.com/rustamPy/KinoLet-TV/main/install.ps1 | iex
 
 ## Технические детали
 
-- **Приложение:** Flutter и [flutter-tizen](https://github.com/flutter-tizen/flutter-tizen), код в `app/`. Видео играет плеер самого телевизора.
-- **Установщик:** C# и Avalonia, код в `installer/`, движок [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung).
+- **Приложение:** Flutter и [flutter-tizen](https://github.com/flutter-tizen/flutter-tizen), код в `app/`. На Samsung видео играет плеер самого телевизора, на Android TV libmpv.
+- **Установщик:** C# и Avalonia, код в `installer/`, движок для Samsung [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung).
 - **Синхронизация:** [Supabase](supabase/README.md), хранит только списки и прогресс.
 
 Посмотреть на Mac и собрать для телевизора:
@@ -96,7 +100,7 @@ flutter-tizen build tpk --device-profile tv --release
 <h1 align="center">Kinolet (Кинолёт)</h1>
 
 <p align="center">
-  Movies, TV shows, cartoons, and anime on Samsung Smart TVs.<br>
+  Movies, TV shows, cartoons, and anime on Samsung Smart TVs and Android TV.<br>
   Free, ad-free, and open-source. Controlled with your regular TV remote.
 </p>
 
@@ -111,7 +115,10 @@ flutter-tizen build tpk --device-profile tv --release
 
 # Installation
 
-You need a Samsung TV from **2021 or later** (Tizen 6.0+), a computer connected to the same network, and a free Samsung account.
+You need a computer on the same network and one of these TVs:
+
+- **Samsung** from 2021 or later (Tizen 6.0+), and a free Samsung account.
+- **Android TV** or a box with Android 7 or later: Xiaomi, TCL, Sony and others. Old, weak models are fine, and no account is needed.
 
 # Mac
 
@@ -135,8 +142,8 @@ The installer will download and launch automatically.
 
 # Using the installer
 
-1. The installer will detect your TV and guide you through enabling Developer Mode.
-2. Click "Install Kinolet" and sign in to your Samsung account on the page that opens. The installer will take care of the rest.
+1. The installer finds your TV, tells Samsung from Android TV by itself, and shows what to switch on.
+2. Click "Install Kinolet". For Samsung, sign in to your account on the page that opens; for Android TV, allow debugging on the TV's screen. The installer will take care of the rest.
 
 Direct downloads: [Mac with Apple Silicon](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-mac-apple.dmg) · [Intel Mac](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-mac-intel.dmg) · [Windows 10 and 11](https://github.com/rustamPy/KinoLet-TV/releases/latest/download/Kinolet-windows.exe)
 
@@ -151,6 +158,7 @@ To update the application, simply launch the installer again.
 
 ## Features
 
+- "What to watch tonight": choose a genre, year and rating, and get three titles you have not seen yet.
 - Two content catalogs: Kinogo and HDRezka. Switch between them in Settings.
 - Select audio tracks, video quality, and subtitles. Automatically play the next episode.
 - Watchlists, ratings, viewing history, QR-code sign-in from your phone, and watch parties.
@@ -158,7 +166,7 @@ To update the application, simply launch the installer again.
 
 ## Technical Details
 
-- **Application:** Flutter and [flutter-tizen](https://github.com/flutter-tizen/flutter-tizen). Source code is located in `app/`. Video playback uses the TV's native player.
+- **Application:** Flutter and [flutter-tizen](https://github.com/flutter-tizen/flutter-tizen). Source code is located in `app/`. Video is played by the TV's native player on Samsung and by libmpv on Android TV.
 - **Installer:** C# and Avalonia, powered by [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung). Source code is located in `installer/`.
 - **Synchronization:** [Supabase](supabase/README.md), which stores only watchlists and viewing progress.
 

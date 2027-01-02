@@ -2,8 +2,12 @@
 # Everything a release of Kinolet needs, on a Mac.
 #   tool/release.sh check                     every test and the analyzer
 #   tool/release.sh prepare 1.0.7             the version, its commit, the builds, the tests, the signature
-#   tool/release.sh publish 1.0.7 notes.md    main, the release with its four files, the links
-# prepare changes nothing outside this folder. publish is seen by everyone.
+#   tool/release.sh publish 1.0.7 notes.md    main, the release with its five files, the links
+# prepare changes nothing outside this folder but the branch android-tv, where GitHub builds the Android
+# app and tries it on weak TVs. publish is seen by everyone.
+# The Android app is signed here: the key is only on this Mac, in $TIZEN_DEV/kinolet-android-key. Lost, it
+# can't be made again, and no TV takes an update signed with another.
+# SKIP_TV_TESTS=1 before prepare: does not wait for the weak TVs. Only when the owner said so.
 # TIZEN_DEV: the folder with flutter-tizen, tizen-studio, dotnet and dotnet10 (~/tizen-dev).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,13 +19,15 @@ FLUTTER="$DEV/flutter-tizen/flutter/bin/flutter"
 DOTNET="${DOTNET:-$DEV/dotnet10/dotnet}"
 export DOTNET DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 export PATH="$DEV/tizen-studio/tools:$DEV/tizen-studio/tools/ide/bin:$DEV/dotnet:$DEV/flutter-tizen/bin:$PATH"
+# The certificate every Android release is signed with (SHA-256).
+ANDROID_KEY=2963edaa68ae4da10776166a74e95359101448b7bb12c3a7fd345107e819195c
 VERSIONED=(app/pubspec.yaml app/tizen/tizen-manifest.xml installer/KinoletInstaller.csproj installer/app.manifest)
 
 die() { echo "STOP: $*" >&2; exit 1; }
 
 # What a build rewrites by itself; never to commit.
 changed() {
-  git status --porcelain -- app installer tool brand .claude README.md CONTRIBUTING.md install.sh install.ps1 \
+  git status --porcelain -- .github app installer tool brand .claude README.md CONTRIBUTING.md install.sh install.ps1 \
     | grep -vE 'app/analysis_options\.yaml|GeneratedPluginRegistrant|app/ios/Flutter/ephemeral/|app/linux/flutter/generated_plugin' || true
 }
 
@@ -63,6 +69,38 @@ put('installer/app.manifest', r'(<assemblyIdentity version=")[^"]*', rf'\g<1>{v}
 P
 }
 
+# The Android app of this very commit, built and tried by GitHub, signed here with Kinolet's key.
+android() {
+  local v=$1 sha run= state key="$DEV/kinolet-android-key" sign="$DEV/android-sign/apksigner.jar" dir
+  local apk="$ROOT/installer/out/Kinolet-android-tv.apk"
+  sha=$(git rev-parse HEAD)
+  git push -q origin HEAD:refs/heads/android-tv || die "the branch android-tv did not take this commit"
+  for _ in $(seq 30); do
+    run=$(gh run list -R "$REPO" --workflow android-tv.yml -c "$sha" -L 1 --json databaseId --jq '.[0].databaseId // empty' 2>/dev/null) || true
+    [ -z "$run" ] || break
+    sleep 10
+  done
+  [ -n "$run" ] || die "GitHub did not begin to build the Android app"
+  echo "the Android app: https://github.com/$REPO/actions/runs/$run${SKIP_TV_TESTS:+, without waiting for the weak TVs}"
+  # Only GitHub's own word counts: an answer that did not come is not the end.
+  local what="runs/$run" ask='"\(.status) \(.conclusion)"'
+  [ -z "${SKIP_TV_TESTS:-}" ] || { what="runs/$run/jobs"; ask='.jobs[]|select(.name|contains("armeabi-v7a"))|"\(.status) \(.conclusion)"'; }
+  until state=$(gh api "repos/$REPO/actions/$what" --jq "$ask" 2>/dev/null) && [[ $state = completed* ]]; do sleep 30; done
+  [ "$state" = "completed success" ] || die "the Android app or its tests: https://github.com/$REPO/actions/runs/$run"
+  dir=$(mktemp -d)
+  gh run download "$run" -R "$REPO" -n Kinolet-android-tv -D "$dir" || gh run download "$run" -R "$REPO" -n Kinolet-android-tv -D "$dir" \
+    || die "the .apk did not download"
+  rm -f "$apk"
+  java -jar "$sign" sign --ks "$key/kinolet.p12" --ks-type PKCS12 --ks-key-alias kinolet --ks-pass "file:$key/password.txt" \
+    --v4-signing-enabled false --out "$apk" "$dir/Kinolet-android-tv.apk" > "$LOGS/apk-sign.log" 2>&1 || die "the .apk's signature: $LOGS/apk-sign.log"
+  rm -r "$dir"
+  java -jar "$sign" verify --print-certs "$apk" 2>/dev/null | grep -q "$ANDROID_KEY" || die "the .apk is signed with another key"
+  python3 -c "
+import sys, zipfile
+m = zipfile.ZipFile(sys.argv[1]).read('AndroidManifest.xml')
+sys.exit(not any(sys.argv[2].encode(e) in m for e in ('utf-16le', 'utf-8')))" "$apk" "$v" || die "another version in the .apk"
+}
+
 prepare() {
   local v=$1 tpk="installer/out/Kinolet-TV-$1.tpk"
   [ -z "$(changed)" ] || { changed; die "commit or put away these first"; }
@@ -78,6 +116,7 @@ prepare() {
   wait $i || die "the installers: $LOGS/installers.log"
   echo "built"
   check
+  android "$v"
   # Only so that the file has a signature: the installer signs it again for the TV it goes to.
   "$DOTNET" run --project tool/sign -v quiet -- "app/build/tizen/tpk/com.rustampy.kinolet-$v.tpk" "$tpk" "$DEV/kinolet-release-cert" \
     > "$LOGS/sign.log" 2>&1 || die "the signature: $LOGS/sign.log"
@@ -102,8 +141,8 @@ publish() {
   git fetch -q origin
   git merge-base --is-ancestor origin/main HEAD || die "origin/main has commits that are not here"
   git push -q origin HEAD:main
-  echo "main: $(git rev-parse --short HEAD). Uploading about 160 MB, it can take several minutes"
-  files=("Kinolet-TV-$v.tpk" Kinolet-mac-apple.dmg Kinolet-mac-intel.dmg Kinolet-windows.exe)
+  echo "main: $(git rev-parse --short HEAD). Uploading about 180 MB, it can take several minutes"
+  files=("Kinolet-TV-$v.tpk" Kinolet-android-tv.apk Kinolet-mac-apple.dmg Kinolet-mac-intel.dmg Kinolet-windows.exe)
   cd installer/out
   gh release create "v$v" -R "$REPO" --draft --target "$sha" --title "Kinolet $v" --notes-file "$notes" "${files[@]}"
   cmp <(gh release view "v$v" -R "$REPO" --json assets --jq '.assets[]|"\(.digest|sub("sha256:";""))  \(.name)"' | sort) \

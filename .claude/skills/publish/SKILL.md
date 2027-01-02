@@ -12,7 +12,7 @@ description: "Publish a new version of Kinolet on GitHub - version, builds, test
    ```bash
    tool/release.sh prepare 1.0.7
    ```
-   It writes the version in all four files, commits it, builds, tests and signs. Nothing is public yet. On `STOP` read the log it names, repair, commit, run it again.
+   It writes the version in all four files, commits it, builds, tests and signs. The Android app is built and tried on weak TVs by GitHub (branch `android-tv`, up to half an hour) and signed on this Mac. No release is public yet. On `STOP` read the log it names, repair, commit, run it again.
 3. **The notes**, in a temporary file, in Russian. Start from the last ones: `gh release view -R rustamPy/KinoLet-TV --json body --jq .body`.
    - The first list is `**Новое в 1.0.7**` and lines with `- `: the app shows exactly this list to people on the TV. Short, about what they notice. No emojis.
    - Keep the Mac and Windows commands and the line about «Обновить».
@@ -21,11 +21,12 @@ description: "Publish a new version of Kinolet on GitHub - version, builds, test
    ```bash
    tool/release.sh publish 1.0.7 <notes file>
    ```
-   It pushes `main`, uploads a draft, compares the checksums, opens the release, tries the four links and updates the folder open in VS Code.
+   It pushes `main`, uploads a draft, compares the checksums, opens the release, tries the five links and updates the folder open in VS Code.
 5. **Say** that it is out only after the line `published:`. Then: what is new, what was not checked.
 
 ## Never
 
+- Make a new Android key, or copy the one in `~/tizen-dev/kinolet-android-key` anywhere: no TV takes an update signed with another.
 - Replace a file of a published release: its link breaks for minutes. Make the next version.
 - Publish past a `STOP`, or make the checks milder to get through.
 - Push with force, or leave out a failed check in the answer.
