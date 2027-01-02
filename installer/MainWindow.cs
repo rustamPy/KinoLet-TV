@@ -59,7 +59,7 @@ public sealed class MainWindow : Window, IAsk
                 new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center,
-                    Children = { Words("Kinolet", 28, Ink, Heading, FontWeight.Black), Words(T("Установка на Samsung TV", "Install on a Samsung TV"), 14, Dim) },
+                    Children = { Words("Kinolet", 28, Ink, Heading, FontWeight.Black), Words(T("Установка на телевизор", "Install on a TV"), 14, Dim) },
                 },
             },
         };
@@ -98,8 +98,8 @@ public sealed class MainWindow : Window, IAsk
                 if (Tvs.Count == 0)
                     Add(Say(_engine?.Blocked == true
                         ? Blocked
-                        : T("Включи телевизор и проверь, что он в той же сети Wi-Fi. Нужен Samsung 2021 года или новее.",
-                            "Turn the TV on and check that it uses the same Wi-Fi. It must be a Samsung from 2021 or later.")));
+                        : T("Включи телевизор и проверь, что он в той же сети Wi-Fi. Подойдёт Samsung 2021 года или новее, или телевизор с Android TV 7 или новее.",
+                            "Turn the TV on and check that it uses the same Wi-Fi. It must be a Samsung from 2021 or later, or a TV with Android TV 7 or later.")));
                 foreach (var tv in Tvs) Add(TvCard(tv));
                 Add(Primary(T("Искать ещё раз", "Search again"), Search, Tvs.Count == 0), ByHand());
                 break;
@@ -142,21 +142,32 @@ public sealed class MainWindow : Window, IAsk
     private void Guide()
     {
         var tv = Chosen!;
-        if (tv.Problem == DevModeProblem.None)
+        if (tv.Ready)
         {
             if (Found is null)
             {
                 Add(Head(T("Проверяю телевизор", "Checking the TV")), TvCard(tv),
                     Say(T("Смотрю, есть ли на нём Kinolet и нет ли новой версии.", "Looking for Kinolet on it and for a newer version.")), Busy());
+                if (tv.Android) Add(Say(T("Если на телевизоре появился вопрос про отладку, поставь галочку «Всегда разрешать» и нажми ОК.",
+                    "If the TV asks about debugging, tick “Always allow” and press OK."), Ink));
                 return;
             }
             Ready(tv, Found);
             Add(File is null
-                ? Quiet(T("Установить из файла .tpk", "Install from a .tpk file"), PickFile)
+                ? Quiet(tv.Android ? T("Установить из файла .apk", "Install from an .apk file") : T("Установить из файла .tpk", "Install from a .tpk file"), PickFile)
                 : Small(T("Из файла: ", "From the file: ") + Path.GetFileName(File)), Quiet(T("Другой телевизор", "Another TV"), () => Show(Page.Tvs)));
             return;
         }
-        if (tv.Problem == DevModeProblem.RestartRequired)
+        if (tv.Android)
+            Add(Head(T("Разреши отладку на телевизоре", "Allow debugging on the TV")),
+                StepLine(1, T("На телевизоре открой Настройки → Об устройстве.", "On the TV, open Settings → About.")),
+                StepLine(2, T("Наведи на строку «Сборка» и нажми ОК семь раз, пока телевизор не скажет, что ты разработчик.",
+                    "Go to the “Build” line and press OK seven times, until the TV says you are a developer.")),
+                StepLine(3, T("Вернись в Настройки, открой «Для разработчиков» и включи «Отладка по USB». Если есть «Отладка по сети», включи и её.",
+                    "Back in Settings, open “Developer options” and turn on “USB debugging”. If there is “Network debugging”, turn it on too.")),
+                StepLine(4, T("Телевизор спросит, разрешить ли этот компьютер. Поставь галочку «Всегда разрешать» и нажми ОК.",
+                    "The TV asks whether to allow this computer. Tick “Always allow” and press OK.")));
+        else if (tv.Problem == DevModeProblem.RestartRequired)
             Add(Head(T("Перезапусти телевизор", "Restart the TV")),
                 Say(T("Режим разработчика включён правильно. Держи кнопку питания на пульте, пока телевизор не выключится и не включится снова.",
                     "Developer mode is set correctly. Hold the power button on the remote until the TV turns off and on again.")));
@@ -210,7 +221,9 @@ public sealed class MainWindow : Window, IAsk
                     Say(T("Списки появятся в новом, когда войдёшь по почте. Сначала войди в старом, чтобы они сохранились. Потом старый можно удалить на телевизоре.",
                         "Your lists appear in the new one after you sign in by email. Sign in on the old one first, so they are saved. Then you can delete the old one on the TV.")));
             else
-                Add(Say(T("Программа скачает Kinolet, сделает сертификат и поставит приложение. Не выключай телевизор.",
+                Add(Say(tv.Android
+                    ? T("Программа скачает Kinolet и поставит его. Не выключай телевизор.", "The app will download Kinolet and install it. Keep the TV on.")
+                    : T("Программа скачает Kinolet, сделает сертификат и поставит приложение. Не выключай телевизор.",
                     "The app will download Kinolet, make the certificate and install it. Keep the TV on.")));
             if (!f.Known) Add(Small(T("Телевизор не сказал, какие приложения на нём есть. Если Kinolet уже стоит, он обновится.",
                 "The TV did not say which apps it has. If Kinolet is already there, it is updated.")));
@@ -230,6 +243,7 @@ public sealed class MainWindow : Window, IAsk
         Add(Head(Rewriting ? T("Переустанавливаю Kinolet", "Reinstalling Kinolet") : Updating ? T("Обновляю Kinolet", "Updating Kinolet") : T("Ставлю Kinolet", "Installing Kinolet")));
         foreach (var (step, name) in new[] { (Step.Download, T("Скачать Kinolet", "Download Kinolet")), (Step.Certificate, T("Сделать сертификат", "Make the certificate")), (Step.Install, T("Поставить на телевизор", "Install on the TV")) })
         {
+            if (step == Step.Certificate && Chosen?.Android == true) continue; // Samsung's only
             var (mark, color) = step < _step ? ("✓", Good) : step == _step ? ("●", Accent) : ("○", Dim);
             Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, Children = { new TextBlock { Text = mark, Foreground = color, Width = 20, FontSize = 18 }, Words(name, 18, step <= _step ? Ink : Dim, weight: step == _step ? FontWeight.SemiBold : FontWeight.Normal) } });
         }
@@ -251,18 +265,19 @@ public sealed class MainWindow : Window, IAsk
 
     private async void Choose(Tv tv)
     {
+        if (File is not null && File.EndsWith(".apk", StringComparison.OrdinalIgnoreCase) != tv.Android) File = null; // the other kind of TV's
         Chosen = tv;
         Found = null;
         Rewriting = false;
         Address = _engine?.AddressFor(tv.Ip) ?? "";
         Show(Page.Guide);
         // The TV goes away for its restart and comes back with its mode changed: keep asking.
-        while (Page == Page.Guide && Chosen?.Ip == tv.Ip && Chosen.Problem != DevModeProblem.None)
+        while (Page == Page.Guide && Chosen?.Ip == tv.Ip && !Chosen.Ready)
         {
             await Task.Delay(4000);
             Tv? now = null;
             try { now = await _engine!.LookAsync(tv.Ip, CancellationToken.None); } catch (Exception) { }
-            if (now is null || Page != Page.Guide || Chosen?.Ip != tv.Ip || now.Problem == Chosen.Problem) continue;
+            if (now is null || Page != Page.Guide || Chosen?.Ip != tv.Ip || (now.Problem, now.Ready) == (Chosen.Problem, Chosen.Ready)) continue;
             Chosen = now;
             Show(Page.Guide);
         }
@@ -316,7 +331,7 @@ public sealed class MainWindow : Window, IAsk
 
     private async void PickFile()
     {
-        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [new FilePickerFileType("Tizen") { Patterns = ["*.tpk"] }] });
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { FileTypeFilter = [Chosen!.Android ? new FilePickerFileType("Android") { Patterns = ["*.apk"] } : new FilePickerFileType("Tizen") { Patterns = ["*.tpk"] }] });
         if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path) return;
         File = path;
         Show(Page.Guide);
@@ -415,7 +430,6 @@ public sealed class MainWindow : Window, IAsk
 
     private Control TvCard(Tv tv)
     {
-        var ready = tv.Problem == DevModeProblem.None;
         var b = Primary("", () => Choose(tv), false);
         b.HorizontalContentAlignment = HorizontalAlignment.Left;
         b.Padding = new Thickness(18, 14);
@@ -425,7 +439,7 @@ public sealed class MainWindow : Window, IAsk
             Children =
             {
                 Words(tv.Name, 19, Ink, weight: FontWeight.SemiBold), Words(string.Join("  ·  ", new[] { tv.Model, tv.Ip }.Where(x => x != "")), 14, Dim),
-                Words(ready ? T("Готов к установке", "Ready to install") : T("Нужно включить режим разработчика", "Developer mode has to be turned on"), 14, ready ? Good : Accent),
+                Words(tv.Ready ? T("Готов к установке", "Ready to install") : tv.Android ? T("Нужно разрешить отладку", "Debugging has to be allowed") : T("Нужно включить режим разработчика", "Developer mode has to be turned on"), 14, tv.Ready ? Good : Accent),
             },
         };
         return b;

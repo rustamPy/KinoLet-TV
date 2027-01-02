@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- Puts Kinolet on a Samsung TV from a Mac or a Windows PC: finds the TV, makes its certificate, signs
-       and installs. The TV side is Apps2Samsung.Core (GPL-3.0), fetched by get-engine.sh. -->
+  <!-- Puts Kinolet on a Samsung TV or an Android TV from a Mac or a Windows PC: finds the TV, sees which
+       kind it is and installs the right app (for a Samsung it first makes a certificate and signs). The TV side is Apps2Samsung.Core (GPL-3.0), fetched by get-engine.sh. -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
@@ -15,7 +15,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>none</DebugType>
     <EnginePath Condition="'$(EnginePath)' == ''">$(MSBuildThisFileDirectory).engine</EnginePath>
-    <DefaultItemExcludes>$(DefaultItemExcludes);.engine/**;out/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);.engine/**;out/**;test/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="$(EnginePath)/Apps2Samsung.Core/Apps2Samsung.Core.csproj" />

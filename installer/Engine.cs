@@ -13,8 +13,14 @@ using static KinoletInstaller.Text;
 
 namespace KinoletInstaller;
 
-/// <summary>A TV on the network and what still has to be done on it (None: ready).</summary>
-public sealed record Tv(string Ip, string Name, string Model, DevModeProblem Problem);
+/// <summary>A TV on the network and what still has to be done on it.</summary>
+/// <param name="Problem">A Samsung's Developer mode (None: set).</param>
+/// <param name="Android">An Android TV, not a Samsung.</param>
+/// <param name="Debug">The Android TV lets a computer in.</param>
+public sealed record Tv(string Ip, string Name, string Model, DevModeProblem Problem, bool Android = false, bool Debug = false)
+{
+    public bool Ready => Android ? Debug : Problem == DevModeProblem.None;
+}
 
 /// <summary>Kinolet on a TV and on GitHub. <paramref name="Known"/> is false when the TV did not list its apps.</summary>
 /// <param name="OnTv">The version installed; null: not installed.</param>
@@ -90,15 +96,16 @@ public sealed class Engine : IAsyncDisposable
 
     public async Task<List<Tv>> FindAsync(CancellationToken ct)
     {
-        var found = await TizenDeveloperInfo.ScanAsync(_network, ct);
-        return found.Select(Read).OrderBy(t => t.Problem != DevModeProblem.None).ThenBy(t => t.Ip, StringComparer.Ordinal).ToList();
+        var android = AndroidTv.FindAsync(_network.GetRelevantLocalIPs(), _http, ct);
+        var samsung = (await TizenDeveloperInfo.ScanAsync(_network, ct)).Select(Read).ToList();
+        return samsung.Concat((await android).Where(a => samsung.All(s => s.Ip != a.Ip))).OrderBy(t => !t.Ready).ThenBy(t => t.Ip, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>One address, asked again: after Developer mode was turned on, or typed in by hand. Null: no TV there.</summary>
     public async Task<Tv?> LookAsync(string ip, CancellationToken ct)
     {
         var open = await _network.IsPortOpenAsync(ip, Constants.Ports.TizenDevPort, ct);
-        if (!open && !await _network.IsPortOpenAsync(ip, Constants.Ports.SamsungTvApiPort, ct)) return null;
+        if (!open && !await _network.IsPortOpenAsync(ip, Constants.Ports.SamsungTvApiPort, ct)) return await AndroidTv.LookAsync(ip, _http, ct);
         var d = (await TizenDeveloperInfo.EnrichAsync(_network, [new NetworkDevice { IpAddress = ip, DebugPortOpen = open }], ct)).First();
         return Read(d);
     }
@@ -125,8 +132,14 @@ public sealed class Engine : IAsyncDisposable
         }
         async Task<string?> Newest()
         {
-            try { return (await LatestAsync(ct)).Version; }
+            try { return (await LatestAsync(tv.Android, ct)).Version; }
             catch (Exception) { return null; }
+        }
+        if (tv.Android)
+        {
+            var (have, fresh) = (AndroidTv.VersionAsync(tv, ct), Newest());
+            await Task.WhenAll(have, fresh);
+            return new Found(have.Result.Known, have.Result.Version, null, fresh.Result);
         }
         var limit = TimeSpan.FromSeconds(20);
         var (listed, newest) = (Listed(), Newest());
@@ -136,8 +149,8 @@ public sealed class Engine : IAsyncDisposable
         return new Found(apps is not null, VersionOf(AppId), apps?.FirstOrDefault(a => a.TizenId.StartsWith("com.rustampy.") && a.TizenId.EndsWith("-tizen"))?.Version, newest.IsCompletedSuccessfully ? newest.Result : null);
     }
 
-    /// <summary>The newest release that carries a .tpk: its address, version and checksum.</summary>
-    private async Task<(string Url, string Name, string? Sha, string Version)> LatestAsync(CancellationToken ct)
+    /// <summary>The newest release that carries this TV's file (.tpk, or .apk for Android): its address, version and checksum.</summary>
+    private async Task<(string Url, string Name, string? Sha, string Version)> LatestAsync(bool android, CancellationToken ct)
     {
         using var answer = await _http.GetAsync(Releases, ct);
         answer.EnsureSuccessStatusCode();
@@ -148,19 +161,22 @@ public sealed class Engine : IAsyncDisposable
             foreach (var a in release.GetProperty("assets").EnumerateArray())
             {
                 var name = a.GetProperty("name").GetString() ?? "";
-                if (!name.EndsWith(".tpk", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!name.EndsWith(android ? ".apk" : ".tpk", StringComparison.OrdinalIgnoreCase)) continue;
                 var sha = a.TryGetProperty("digest", out var g) && g.GetString() is { } s && s.StartsWith("sha256:") ? s[7..] : null;
                 return (a.GetProperty("browser_download_url").GetString()!, name, sha, (release.GetProperty("tag_name").GetString() ?? "").TrimStart('v'));
             }
         }
+        if (android)
+            throw new InvalidOperationException(T("На GitHub пока нет Kinolet для Android TV. Можно выбрать файл .apk вручную.",
+                "GitHub has no Kinolet for Android TV yet. You can choose an .apk file by hand."));
         throw new InvalidOperationException(T("На GitHub пока нет Kinolet для Samsung TV. Можно выбрать файл .tpk вручную.",
             "GitHub has no Kinolet for Samsung TV yet. You can choose a .tpk file by hand."));
     }
 
-    private async Task DownloadAsync(string to, IAsk ask, CancellationToken ct)
+    private async Task DownloadAsync(string to, bool android, IAsk ask, CancellationToken ct)
     {
         ask.At(Step.Download, T("Ищу последнюю версию на GitHub", "Looking for the newest version on GitHub"), null);
-        var (url, name, sha, _) = await LatestAsync(ct);
+        var (url, name, sha, _) = await LatestAsync(android, ct);
         using var answer = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
         answer.EnsureSuccessStatusCode();
         var size = answer.Content.Headers.ContentLength;
@@ -189,8 +205,13 @@ public sealed class Engine : IAsyncDisposable
         try
         {
             var package = Path.Combine(dir, "kinolet.tpk");
-            if (file is null) await DownloadAsync(package, ask, ct);
+            if (file is null) await DownloadAsync(package, tv.Android, ask, ct);
             else File.Copy(file, package);
+            if (tv.Android)
+            {
+                await AndroidTv.InstallAsync(tv, package, ask, ct);
+                return;
+            }
 
             ask.At(Step.Certificate, T("Читаю номер телевизора", "Reading the TV's ID"), null);
             await FreeTvAsync(tv.Ip);

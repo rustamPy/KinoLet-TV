@@ -527,7 +527,7 @@ class _Loader {
 
   String? _asked, _before;
 
-  /// A small page of the site the tab rests on (Samsung TVs). From it a page's text is asked for
+  /// A small page of the site the tab rests on (TVs). From it a page's text is asked for
   /// alone: opened whole, each page ran its scripts and ads inside the app (the TV's browser lives
   /// in the app's own process) and held all four cores for 10 s on the home screen (01.01.2027).
   static String get _rest => '${SiteClient.base}/robots.txt';
@@ -535,7 +535,7 @@ class _Loader {
   int _texts = 0;
 
   Future<String> load(String url) async {
-    if (!Tizen.on) return _open(url);
+    if (!Tizen.small) return _open(url);
     if (url.startsWith('${SiteClient.base}/')) {
       try {
         await rest();
@@ -552,7 +552,7 @@ class _Loader {
 
   /// After a page opened whole the tab goes back to the small one: nothing runs on behind the app.
   Future<void> rest() async {
-    if (!Tizen.on || _resting) return;
+    if (!Tizen.small || _resting) return;
     try {
       // A check here passes by itself or not at all; the page asked for, opened whole, shows it.
       _resting = !SiteParser.isChallenge(await _open(_rest));

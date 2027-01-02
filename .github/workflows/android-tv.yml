@@ -56,26 +56,42 @@ jobs:
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: tv, ram: 1024M, cores: 2 }
+          - { name: tv-weakest, ram: 768M, cores: 1 }
     steps:
       - uses: actions/checkout@v4
         with: { ref: '${{ github.event.inputs.ref }}' }
       - uses: actions/download-artifact@v4
         with: { name: Kinolet-android-tv-emulator, path: out }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: '10.0.x' }
+      - name: The installer's Android side
+        run: |
+          dotnet build -v q installer/test/AdbCheck -o check
+          "$ANDROID_HOME/platform-tools/adb" keygen "$RUNNER_TEMP/k" && "$ANDROID_HOME/platform-tools/adb" pubkey "$RUNNER_TEMP/k" > "$RUNNER_TEMP/k.txt"
+          dotnet check/AdbCheck.dll key "$RUNNER_TEMP/k" "$RUNNER_TEMP/k.txt"
       - name: KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Android 9 with 1 GB
+      - name: Android 9, ${{ matrix.ram }}, cores ${{ matrix.cores }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 28
           target: default
           arch: x86_64
           profile: tv_1080p
-          ram-size: 1024M
+          ram-size: ${{ matrix.ram }}
+          cores: ${{ matrix.cores }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: bash .github/tv-check.sh tvshots
+          script: |
+            dotnet check/AdbCheck.dll install out/Kinolet-android-tv-emulator.apk
+            bash .github/tv-check.sh tvshots
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: tv, path: tvshots, if-no-files-found: ignore }
+        with: { name: '${{ matrix.name }}', path: tvshots, if-no-files-found: ignore }
