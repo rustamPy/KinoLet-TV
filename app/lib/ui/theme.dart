@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/tizen.dart';
+
 /// The palette, type and motion, taken from Kinolet (lib/ui/theme.dart there). Every screen takes
 /// them from here, or from [AppColors], which points here.
 abstract final class K {
@@ -143,7 +145,7 @@ class _Dissolve extends PageTransitionsBuilder {
   const _Dissolve();
 
   @override
-  Duration get transitionDuration => K.move;
+  Duration get transitionDuration => Tizen.light ? Duration.zero : K.move;
 
   @override
   Widget buildTransitions<T>(PageRoute<T> route, BuildContext context, Animation<double> a, Animation<double> b, Widget child) =>

@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
+import '../core/tizen.dart';
 import 'widgets.dart';
 
 /// The opening animation over the app at launch: the stem of the "K" (brand/kinolet-mark.svg) grows
@@ -37,7 +38,8 @@ class _SplashState extends State<Splash> with TickerProviderStateMixin {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
         final still = MediaQuery.of(context).disableAnimations;
-        if (still) _c.value = 1700 / _total;
+        // A weak TV: the logo stands there while the app gets ready.
+        if (still || Tizen.light) _c.value = 1700 / _total;
         if (still || !Orientation2.tv) return _play();
         Splash.covers.value = true;
         _wait = createTicker(_calm)..start();

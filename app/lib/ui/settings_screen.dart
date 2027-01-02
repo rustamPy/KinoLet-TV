@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -373,6 +374,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   value: st.skipInserts,
                   onChanged: st.setSkipInserts,
                 ),
+              if (Platform.isAndroid)
+                SwitchListTile(
+                  secondary: _icon(CupertinoIcons.bolt_fill),
+                  title: const Text('Видео сразу на экран'),
+                  subtitle: const Text('Легче для слабого телевизора. Выключи, если есть звук, а картинки нет',
+                      style: TextStyle(color: AppColors.secondary, fontSize: 12)),
+                  value: st.plainVideo,
+                  onChanged: (v) => setState(() => st.setPlainVideo(v)),
+                ),
               if (Glow.supported)
                 SwitchListTile(
                   secondary: _icon(CupertinoIcons.sun_max_fill),
@@ -417,7 +427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ]),
             if (Voice.available) _section('Голос в комнате', const [Padding(padding: EdgeInsets.symmetric(horizontal: 16), child: VoiceSettings())]),
-            if (!Tizen.on) _section('Передача видео', [
+            if (!Tizen.small) _section('Передача видео', [
               ListTile(
                 leading: _icon(CupertinoIcons.device_phone_portrait),
                 title: const Text('Имя устройства'),

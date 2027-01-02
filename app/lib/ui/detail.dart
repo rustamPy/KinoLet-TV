@@ -505,8 +505,8 @@ class _DetailScreenState extends State<DetailScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [
         if (wide) ...[Flexible(child: play), const SizedBox(width: 12), _statusMenu()] else Expanded(child: play),
-        if (!Tizen.on && !url.startsWith('https://rezka.ag/')) const SizedBox(width: 8),
-        if (!Tizen.on && !url.startsWith('https://rezka.ag/')) square(
+        if (!Tizen.small && !url.startsWith('https://rezka.ag/')) const SizedBox(width: 8),
+        if (!Tizen.small && !url.startsWith('https://rezka.ag/')) square(
           dl == null
               ? const Icon(CupertinoIcons.arrow_down_to_line)
               : dl.state == DownloadState.done
@@ -622,7 +622,7 @@ class _DetailScreenState extends State<DetailScreen> {
                 WatchHistory.shared.setWatched(media, [e], false);
                 _play(e);
               }),
-            if (dl == null && content != null && !Tizen.on && !url.startsWith('https://rezka.ag/'))
+            if (dl == null && content != null && !Tizen.small && !url.startsWith('https://rezka.ag/'))
               item(CupertinoIcons.arrow_down_to_line, 'Скачать', () => _download(initial: e)),
             if (dl != null && dl.state == DownloadState.done)
               item(CupertinoIcons.checkmark_circle_fill, 'Уже скачано', () {}, color: Colors.greenAccent),

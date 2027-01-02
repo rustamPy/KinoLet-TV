@@ -159,7 +159,7 @@ class Aligner {
   /// as fast as the stream downloads) and the loudness is counted here. Not from ffmpeg's log: mpv
   /// gives ffmpeg's messages to the first player of the app only, never to these.
   static Future<List<double>> _loudness(AlignSource s, double from, double secs) async {
-    if (Tizen.on) return const []; // needs mpv
+    if (Tizen.small) return const []; // needs an mpv of its own
     final p = Player(configuration: const PlayerConfiguration(title: 'Kinolet align'));
     final dir = await getTemporaryDirectory();
     final file = File('${dir.path}/kinolet-align-${DateTime.now().microsecondsSinceEpoch}-${_n++}.wav');

@@ -67,7 +67,7 @@ class SiteClient {
   final _idle = <_Loader>[];
   final _waiters = Queue<Completer<_Loader>>();
   int _created = 0;
-  static final _poolSize = Tizen.on ? 2 : 3;
+  static final _poolSize = Tizen.small ? 2 : 3;
 
   /// Loads of the title a person has just opened: they go before the home screen's rows and
   /// covers. In one line with those a title waited for up to 15 of them, half a minute on a weak

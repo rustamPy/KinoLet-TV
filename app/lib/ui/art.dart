@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
+import '../core/tizen.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -16,7 +17,7 @@ class Lit extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedScale(
         scale: on ? 1.045 : 1,
-        duration: K.quick,
+        duration: Tizen.light ? Duration.zero : K.quick,
         curve: K.ease,
         child: Stack(clipBehavior: Clip.none, fit: StackFit.passthrough, children: [
           child,

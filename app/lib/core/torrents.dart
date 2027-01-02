@@ -192,7 +192,7 @@ class Torrents extends ChangeNotifier {
   /// Tests: as if this build had the engine.
   static set supportedInTest(bool v) => _supported = v;
   static bool get supported => _supported ??= () {
-        if (Tizen.on) return false;
+        if (Tizen.small) return false;
         try {
           final exe = File(Platform.resolvedExecutable).parent.path;
           if (Platform.isMacOS) return File('${File(exe).parent.path}/Frameworks/libkinolettorrent.dylib').existsSync();

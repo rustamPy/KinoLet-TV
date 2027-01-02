@@ -111,8 +111,8 @@ Future<void> main(List<String> args) async {
   DetailCache.load(); // titles seen before open at once; not waited for
   // Room for a few screens of covers in memory, so scrolling back doesn't load them again.
   PaintingBinding.instance.imageCache
-    ..maximumSize = 2000
-    ..maximumSizeBytes = (Tizen.on ? 96 : 256) << 20; // a TV closes apps that take too much
+    ..maximumSize = Tizen.light ? 300 : 2000
+    ..maximumSizeBytes = (Tizen.light ? 40 : Tizen.on ? 96 : 256) << 20; // a TV closes apps that take too much
   final packageInfo = await PackageInfo.fromPlatform();
   final appVersion = '${packageInfo.version}+${packageInfo.buildNumber}';
   WatchParty.appVersion = appVersion;
@@ -194,8 +194,8 @@ class RootScreen extends StatefulWidget {
 class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
   int tab = 0;
 
-  /// The tabs in the menu: no downloads on a Samsung TV.
-  static final shown = [0, 1, 2, if (!Tizen.on) 3, 4];
+  /// The tabs in the menu: no downloads on a TV.
+  static final shown = [0, 1, 2, if (!Tizen.small) 3, 4];
   final keys = List.generate(5, (_) => GlobalKey<NavigatorState>());
   /// The side rail's own focus zone: a remote's Left at the edge of a screen jumps into it, its
   /// Right jumps back (each tab is a Navigator with a focus scope arrows alone never leave).
@@ -213,7 +213,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     // An invite link (now or one the app was opened with): straight into the room.
     Links.ready((code) => PlayerHost.open(PartyLoader(code: code)));
     TransferServer.shared.addListener(_transfer);
-    if (!Tizen.on) TransferServer.shared.start();
+    if (!Tizen.small) TransferServer.shared.start();
     Account.shared.startPeriodicSync();
     Account.shared.syncNow();
     Updater.shared.addListener(_update);
@@ -243,7 +243,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       if (due) Account.shared.syncNow();
       Account.shared.startPeriodicSync();
-      if (!Tizen.on) TransferServer.shared.start();
+      if (!Tizen.small) TransferServer.shared.start();
       Updater.shared.check();
     } else if (state == AppLifecycleState.paused) {
       if (due) Account.shared.syncNow();

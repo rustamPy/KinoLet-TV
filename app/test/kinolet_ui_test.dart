@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:kinolet/core/tizen.dart';
 import 'package:kinolet/core/detail_cache.dart';
 import 'package:kinolet/core/library.dart';
 import 'package:kinolet/core/people.dart';
@@ -591,6 +592,8 @@ void main() {
     ('phone', const Size(1170, 2532), 3.0, false),
   ]) {
     _walk('$name: home and a title fit', (t) async {
+      Tizen.light = tv; // the Android TV build is the light one
+      addTearDown(() => Tizen.light = false);
       await t.open(px: px, dpr: dpr, tv: tv);
       expect(find.byType(HomeScreen), findsOneWidget);
       await t.shot('$name-home');

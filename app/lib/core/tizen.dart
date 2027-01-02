@@ -10,6 +10,13 @@ class Tizen {
   /// The system sets this for every app it starts (package flutter_tizen looks at the same).
   static final bool on = Platform.environment.containsKey('TIZEN_API_VERSION');
 
+  /// The Android TV build: made for old and weak TVs, with a gigabyte of memory or less for everything.
+  /// Small pictures, no motion, short buffers, one player and nothing heavy beside it.
+  static bool light = Platform.isAndroid;
+
+  /// A TV, which has little memory: no downloads, no second player, no torrents.
+  static bool get small => on || light;
+
   /// The app is driven by a TV remote: Android (TVs and boxes) or a Samsung TV.
   static bool get remote => Platform.isAndroid || on;
 

@@ -1,0 +1,81 @@
+# The Android TV app, for old and weak TVs (Android 7 and later): one APK for the 32-bit ARM nearly
+# every TV runs, and a walk through the app with the remote's keys on an old Android with 1 GB of
+# memory. Test builds: signed with a throwaway key, nothing is published.
+# Run: push the "android-tv" branch, or gh workflow run android-tv.yml [-f ref=branch]
+name: Android TV test build
+
+on:
+  push:
+    branches: [android-tv]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch or commit (empty: the one picked above)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-tv
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.1
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { abi: armeabi-v7a, platform: android-arm, name: Kinolet-android-tv, define: '' }
+          - { abi: x86_64, platform: android-x64, name: Kinolet-android-tv-emulator, define: '--dart-define=KINOLET_ECHO=true' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.inputs.ref }}' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17', cache: gradle }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '${{ env.FLUTTER_VERSION }}', channel: stable, cache: true }
+      - name: Build
+        working-directory: app
+        env: { KINOLET_ABI: '${{ matrix.abi }}' }
+        run: |
+          flutter config --no-analytics >/dev/null
+          bash ../.github/retry.sh flutter build apk --release --target-platform ${{ matrix.platform }} ${{ matrix.define }}
+          mkdir -p ../out && cp build/app/outputs/flutter-apk/app-release.apk ../out/${{ matrix.name }}.apk
+          ls -la ../out && unzip -l ../out/*.apk | grep 'lib/'
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.name }}', path: out/*.apk, if-no-files-found: error }
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.inputs.ref }}' }
+      - uses: actions/download-artifact@v4
+        with: { name: Kinolet-android-tv-emulator, path: out }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Android 9 with 1 GB
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 28
+          target: default
+          arch: x86_64
+          profile: tv_1080p
+          ram-size: 1024M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash .github/tv-check.sh tvshots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: tv, path: tvshots, if-no-files-found: ignore }

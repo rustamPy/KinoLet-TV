@@ -79,7 +79,7 @@ class Updater extends ChangeNotifier {
   }
 
   /// This app's own releases; Kinolet Installer puts them on the TV.
-  static bool get ours => Tizen.on || Platform.isMacOS;
+  static bool get ours => Tizen.small || Platform.isMacOS;
   static const releases = 'https://api.github.com/repos/rustamPy/KinoLet-TV/releases/latest';
 
   /// The last check got no answer: that is not "you have the newest".

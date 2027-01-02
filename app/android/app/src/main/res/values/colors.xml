@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#10111C</color>
+    <!-- The app's background (AppColors.bg): the launch screen matches the first frame. -->
+    <color name="kinolet_bg">#07080C</color>
+</resources>

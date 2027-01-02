@@ -244,7 +244,7 @@ class _Tap {
   }
 
   Future<void> _open(AlignSource src) async {
-    if (Tizen.on) return _ready.complete(false); // needs mpv
+    if (Tizen.small) return _ready.complete(false); // needs an mpv of its own
     try {
       final dir = await getTemporaryDirectory();
       final f = File('${dir.path}/kinolet-film-${DateTime.now().microsecondsSinceEpoch}.pcm');

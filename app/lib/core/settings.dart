@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 import 'people.dart';
 import 'providers/site_provider.dart';
+import 'tizen.dart';
 
 /// Small user preferences.
 class Settings extends ChangeNotifier {
@@ -102,7 +103,7 @@ class Settings extends ChangeNotifier {
     duck = _p!.getBool('settings.duck') ?? true;
     voiceOnJoin = _p!.getBool('settings.voiceOnJoin') ?? true;
     talkPause = _p!.getBool('settings.talkPause') ?? true;
-    plainVideo = _p!.getBool('settings.plainVideo') ?? false;
+    plainVideo = _p!.getBool('settings.plainVideo') ?? Tizen.light;
     final q = _p!.getInt('settings.quality') ?? 1080;
     quality = q == 0 ? null : q;
     kinotonAuto = _p!.getBool('settings.kinotonAuto') ?? true;

@@ -106,7 +106,9 @@ class _NetImageState extends State<NetImage> {
     return LayoutBuilder(builder: (context, box) {
       final dpr = MediaQuery.devicePixelRatioOf(context);
       final side = [box.maxWidth, box.maxHeight].where((v) => v.isFinite && v > 0).fold<double>(0, max);
-      final shown = side > 0 ? (side * dpr).round() : null, most = widget.maxPixels;
+      // A weak TV: covers and backgrounds a little softer, in half the memory.
+      final shown = side > 0 ? (side * dpr).round() : null;
+      final most = !Tizen.light ? widget.maxPixels : side < 400 ? min(widget.maxPixels ?? 330, 330) : min(widget.maxPixels ?? 960, 960);
       final px = shown == null || most == null ? shown ?? most : min(shown, most);
       ImageProvider provider(String link) {
         // The site's cookies are for the site alone.
@@ -127,7 +129,7 @@ class _NetImageState extends State<NetImage> {
               width: double.infinity,
               height: double.infinity,
               gaplessPlayback: true,
-              filterQuality: widget.quality,
+              filterQuality: Tizen.light ? FilterQuality.low : widget.quality,
               // Until the first picture is in, the grey box shows under it; when the link changes,
               // the old picture stays (gapless) instead of a blank.
               frameBuilder: (context, child, frame, sync) =>
@@ -482,7 +484,13 @@ class Shimmer extends StatefulWidget {
 }
 
 class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
-  late final c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+  late final c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void initState() {
+    super.initState();
+    if (!Tizen.light) c.repeat(reverse: true); // a whole page of them kept a weak TV busy
+  }
 
   @override
   void dispose() {

@@ -145,7 +145,7 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  late final player = Tizen.player(const PlayerConfiguration(title: 'Kinolet', bufferSize: 64 << 20, logLevel: MPVLogLevel.warn));
+  late final player = Tizen.player(PlayerConfiguration(title: 'Kinolet', bufferSize: (Tizen.light ? 16 : 64) << 20, logLevel: MPVLogLevel.warn));
 
   /// mpv's own warnings for the stream being opened (why a link didn't open), a few per open.
   int _mpvLogLeft = 0;
@@ -155,7 +155,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       configuration: Platform.isAndroid && Settings.shared.plainVideo
           ? const VideoControllerConfiguration(vo: 'mediacodec_embed', hwdec: 'mediacodec')
           : const VideoControllerConfiguration());
-  bool _voSwitched = false;
+  /// Once per launch, or the two ways of showing the picture could take turns for ever.
+  static bool _voSwitched = false;
+
+  /// What mpv may hold ahead. A weak TV closes the app for more.
+  static final _ahead = (Tizen.light ? 20 : 96) << 20;
   late int index = widget.start;
   List<_Option> options = [];
   int optionIndex = 0;
@@ -990,8 +994,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!_osd) setState(() => _osd = true);
     _osdTimer = Timer(const Duration(seconds: 4), () {
       if (!mounted) return;
-      // On a Samsung TV the bar stays while the film is paused or a jump goes on.
-      if (Tizen.on && (!player.state.playing || _jumpTo != null)) return _showOsd();
+      // On a TV the bar stays while the film is paused or a jump goes on.
+      if (Tizen.small && (!player.state.playing || _jumpTo != null)) return _showOsd();
       setState(() {
         _osd = false;
         _button = null;
@@ -1010,7 +1014,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     return true;
   }
 
-  // ---- The Samsung TV's bar (TvBar): presses of the arrows add up to one jump, made when they
+  // ---- The TV's bar (TvBar): presses of the arrows add up to one jump, made when they
   // stop; Down goes to the buttons.
 
   Duration? _jumpTo;
@@ -1257,7 +1261,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (!Tizen.remote || e is KeyUpEvent) return KeyEventResult.ignored;
     final k = e.logicalKey, again = e is KeyRepeatEvent;
     if (_rating && _rateKey(k, again)) return KeyEventResult.handled;
-    final tv = Tizen.on ? _tvKey(k, again) : null;
+    final tv = Tizen.small ? _tvKey(k, again) : null;
     if (tv != null) return tv;
     if (k == LogicalKeyboardKey.select ||
         k == LogicalKeyboardKey.enter ||
@@ -2089,7 +2093,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.initState();
     Diag.log('player', 'screen', {'media': widget.media.title, 'room': widget.party != null});
     _latest = this;
-    if (Tizen.on) PlayerHost.backTaken = _hideBar;
+    if (Tizen.small) PlayerHost.backTaken = _hideBar;
     FloatWindow.onToggle = () {
       final v = _latest == this ? _video.currentState : null;
       if (v == null) return FloatWindow.switchFull();
@@ -2129,11 +2133,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
     subs.add(player.stream.log.listen((l) {
       // No GL context for the picture (a TV box's or an emulator's graphics): sound went on over a
       // black screen. Once: the decoder's own output from now on, and the player opened again.
-      if (Platform.isAndroid && !Settings.shared.plainVideo && !_voSwitched &&
-          l.text.contains('initializing the selected video_out')) {
+      // The other way round where the TV has no decoder of its own for the film.
+      final plain = Settings.shared.plainVideo;
+      if (Platform.isAndroid && !_voSwitched &&
+          l.text.contains(plain ? 'Cannot convert decoder/filter output' : 'initializing the selected video_out')) {
         _voSwitched = true;
-        Settings.shared.setPlainVideo(true);
-        Diag.log('player', 'vo-fallback', {'to': 'mediacodec_embed'});
+        Settings.shared.setPlainVideo(!plain);
+        Diag.log('player', 'vo-fallback', {'to': plain ? 'gpu' : 'mediacodec_embed'});
         final again = widget;
         Future.delayed(const Duration(milliseconds: 300), () => PlayerHost.open(again));
       }
@@ -2318,10 +2324,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // fails on the other host ("Cannot reuse HTTP connection for different host").
       // prefer_x_start: a playlist's #EXT-X-START is where to begin (ACDN mid-episode, see MediaProxy.wrap).
       await p.setProperty('demuxer-lavf-o', 'http_persistent=0,prefer_x_start=1');
-      await p.setProperty('demuxer-max-bytes', '${96 << 20}');
+      await p.setProperty('demuxer-max-bytes', '$_ahead');
       await p.setProperty('cache', 'yes');
       await p.setProperty('cache-secs', '120');
-      if (Platform.isLinux) {
+      if (Tizen.light) await p.setProperty('demuxer-max-back-bytes', '${4 << 20}');
+      if (Platform.isLinux || Tizen.light) {
         // Linux computers are often weak laptops on built-in graphics, and the picture goes to the
         // screen through Flutter. mpv's default sharp scaling (lanczos, linear light, dither) cost
         // enough there to drop frames; the simple scaling looks almost the same.
@@ -3255,7 +3262,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       for (final (k, v) in [
         ('cache-secs', gentle ? '20' : '120'),
         ('demuxer-readahead-secs', gentle ? '20' : '1'),
-        ('demuxer-max-bytes', gentle ? '${12 << 20}' : '${96 << 20}'),
+        ('demuxer-max-bytes', gentle ? '${12 << 20}' : '$_ahead'),
       ]) {
         try {
           await np.setProperty(k, v);
@@ -4384,7 +4391,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 ),
               ),
             ),
-            if (Tizen.remote) Positioned.fill(child: Tizen.on ? _tvBar() : _remoteBar()),
+            if (Tizen.remote) Positioned.fill(child: Tizen.small ? _tvBar() : _remoteBar()),
             if ((status != null || buffering) && error == null)
               IgnorePointer(
                 child: Center(
