@@ -72,7 +72,7 @@ if [ "$part" != browse ]; then
 key KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN; sleep 1
 for i in 1 2 3; do
   key KEYCODE_DPAD_CENTER; sleep 14; key KEYCODE_DPAD_CENTER; sleep 30; shot "film-$i-a"; sleep 4
-  row "film-$i" "films that began to play so far: $(events playing), errors: $(events error)"
+  row "film-$i" "films with a picture so far: $(events video), errors: $(events error)"
   if [ $i = 1 ]; then
     for k in 1 2 3 4 5 6 7 8; do key KEYCODE_DPAD_RIGHT; sleep 1; done; sleep 12; row film-seek-8 "eight jumps ahead"
     key KEYCODE_DPAD_CENTER; sleep 5; key KEYCODE_DPAD_CENTER; sleep 6; row film-pause-play ""
@@ -95,17 +95,18 @@ home; sleep 20; p=$(pid); a=$(ticks "$p"); sleep 20; b=$(ticks "$p"); row idle "
 kill $log
 crashes=$(grep -A3 -E 'FATAL EXCEPTION|Fatal signal' "$out/logcat.txt" | grep -c "$app")
 anr=$(grep -c "ANR in $app" "$out/logcat.txt"); code=$(grep -c 'E/flutter.*Unhandled' "$out/logcat.txt")
-pages=$(events page); played=$(events playing); why=
+pages=$(events page); played=$(events video); why=
 [ "$bad" = 0 ] || why="$why; closed or restarted: $bad"
 [ "$crashes" = 0 ] || why="$why; crashes: $crashes"
 [ "$anr" = 0 ] || why="$why; not responding: $anr"
 [ "$pages" -gt 0 ] || why="$why; no page of the site was read"
-# Alive is not enough: each film opened has to have begun (three, and the long one).
-[ "$part" = browse ] || [ "$played" -ge 4 ] || why="$why; films that began to play: $played of 4"
+# Alive is not enough: each film opened has to have shown its picture (three, and the long one).
+# "playing" does not do: a film opened again the other way says it twice.
+[ "$part" = browse ] || [ "$played" -ge 4 ] || why="$why; films with a picture: $played of 4"
 { echo; echo "- App closed or restarted by itself: $bad"
   echo "- Crashes of the app: $crashes, \"not responding\": $anr, errors in its own code: $code"
-  echo "- Other programs Android closed for memory: $(grep -ciE 'lowmemorykiller.*kill|lmkd.*kill' "$out/logcat.txt")"
-  echo "- Site pages read: $pages, failed: $(events page-failed); films that began to play: $played"
+  echo "- Other programs Android closed for memory: $(grep 'has died: cch' "$out/logcat.txt" | grep -vc "$app")"
+  echo "- Site pages read: $pages, failed: $(events page-failed); films with a picture: $played"
   if [ -z "$why" ]; then echo "- Result: passed"; else echo "- Result: FAILED$why"; fi; } | tee -a "$md"
 grep -o 'KINOLET {.*' "$out/logcat.txt" > "$out/events.txt"
 [ -n "$GITHUB_STEP_SUMMARY" ] && cat "$md" >> "$GITHUB_STEP_SUMMARY"
