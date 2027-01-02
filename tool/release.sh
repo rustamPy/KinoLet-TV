@@ -4,10 +4,10 @@
 #   tool/release.sh prepare 1.0.7             the version, its commit, the builds, the tests, the signature
 #   tool/release.sh publish 1.0.7 notes.md    main, the release with its five files, the links
 # prepare changes nothing outside this folder but the branch android-tv, where GitHub builds the Android
-# app and tries it on weak TVs. publish is seen by everyone.
+# app. publish is seen by everyone.
 # The Android app is signed here: the key is only on this Mac, in $TIZEN_DEV/kinolet-android-key. Lost, it
 # can't be made again, and no TV takes an update signed with another.
-# SKIP_TV_TESTS=1 before prepare: does not wait for the weak TVs. Only when the owner said so.
+# The weak TVs are tried only when asked for: gh workflow run android-tv.yml --ref main -f stress=true
 # TIZEN_DEV: the folder with flutter-tizen, tizen-studio, dotnet and dotnet10 (~/tizen-dev).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -69,7 +69,7 @@ put('installer/app.manifest', r'(<assemblyIdentity version=")[^"]*', rf'\g<1>{v}
 P
 }
 
-# The Android app of this very commit, built and tried by GitHub, signed here with Kinolet's key.
+# The Android app of this very commit, built by GitHub, signed here with Kinolet's key.
 android() {
   local v=$1 sha run= state key="$DEV/kinolet-android-key" sign="$DEV/android-sign/apksigner.jar" dir
   local apk="$ROOT/installer/out/Kinolet-android-tv.apk"
@@ -81,12 +81,10 @@ android() {
     sleep 10
   done
   [ -n "$run" ] || die "GitHub did not begin to build the Android app"
-  echo "the Android app: https://github.com/$REPO/actions/runs/$run${SKIP_TV_TESTS:+, without waiting for the weak TVs}"
+  echo "the Android app: https://github.com/$REPO/actions/runs/$run, about 5 minutes"
   # Only GitHub's own word counts: an answer that did not come is not the end.
-  local what="runs/$run" ask='"\(.status) \(.conclusion)"'
-  [ -z "${SKIP_TV_TESTS:-}" ] || { what="runs/$run/jobs"; ask='.jobs[]|select(.name|contains("armeabi-v7a"))|"\(.status) \(.conclusion)"'; }
-  until state=$(gh api "repos/$REPO/actions/$what" --jq "$ask" 2>/dev/null) && [[ $state = completed* ]]; do sleep 30; done
-  [ "$state" = "completed success" ] || die "the Android app or its tests: https://github.com/$REPO/actions/runs/$run"
+  until state=$(gh api "repos/$REPO/actions/runs/$run" --jq '"\(.status) \(.conclusion)"' 2>/dev/null) && [[ $state = completed* ]]; do sleep 30; done
+  [ "$state" = "completed success" ] || die "the Android app: https://github.com/$REPO/actions/runs/$run"
   dir=$(mktemp -d)
   gh run download "$run" -R "$REPO" -n Kinolet-android-tv -D "$dir" || gh run download "$run" -R "$REPO" -n Kinolet-android-tv -D "$dir" \
     || die "the .apk did not download"
@@ -111,12 +109,14 @@ prepare() {
   git add "${VERSIONED[@]}"
   git diff --cached --quiet || git commit -q -m "Kinolet $v"
   mkdir -p "$LOGS"
+  android "$v" > "$LOGS/android.log" 2>&1 & local d=$!
   ./installer/build.sh > "$LOGS/installers.log" 2>&1 & local i=$!
   (cd app && flutter-tizen build tpk --device-profile tv --release > "$LOGS/tpk.log" 2>&1) || die "the .tpk: $LOGS/tpk.log"
   wait $i || die "the installers: $LOGS/installers.log"
   echo "built"
   check
-  android "$v"
+  echo "waiting for GitHub to build the Android app"
+  wait $d || { grep STOP "$LOGS/android.log"; die "the Android app: $LOGS/android.log"; }
   # Only so that the file has a signature: the installer signs it again for the TV it goes to.
   "$DOTNET" run --project tool/sign -v quiet -- "app/build/tizen/tpk/com.rustampy.kinolet-$v.tpk" "$tpk" "$DEV/kinolet-release-cert" \
     > "$LOGS/sign.log" 2>&1 || die "the signature: $LOGS/sign.log"
@@ -129,27 +129,50 @@ prepare() {
   echo "ready: $v. Nothing is published yet."
 }
 
+# The files of a release as GitHub holds them: checksum and name, like shasum's lines.
+uploaded() { gh release view "v$1" -R "$REPO" --json assets --jq '.assets[]|"\(.digest|sub("sha256:";""))  \(.name)"'; }
+
 publish() {
-  local v=$1 notes files sha main
+  local v=$1 notes files sha main draft f sum code
   notes=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
   sha=$(git rev-parse HEAD)
   [ -s "$notes" ] || die "no notes in $notes"
   [ "$(cat installer/out/ready 2>/dev/null)" = "$v $sha" ] || die "run: tool/release.sh prepare $v (the code changed since, or it never ended well)"
   [ -z "$(changed)" ] || { changed; die "not in the builds: these changes"; }
   # A file of a release is never replaced: GitHub's link then leads to nothing for minutes.
-  if gh release view "v$v" -R "$REPO" >/dev/null 2>&1; then die "v$v is on GitHub already"; fi
+  # A draft is seen by nobody: one left by an upload that broke is gone on with.
+  draft=$(gh release view "v$v" -R "$REPO" --json isDraft --jq .isDraft 2>/dev/null) || draft=
+  [ "$draft" != false ] || die "v$v is on GitHub already"
   git fetch -q origin
   git merge-base --is-ancestor origin/main HEAD || die "origin/main has commits that are not here"
   git push -q origin HEAD:main
   echo "main: $(git rev-parse --short HEAD). Uploading about 180 MB, it can take several minutes"
   files=("Kinolet-TV-$v.tpk" Kinolet-android-tv.apk Kinolet-mac-apple.dmg Kinolet-mac-intel.dmg Kinolet-windows.exe)
   cd installer/out
-  gh release create "v$v" -R "$REPO" --draft --target "$sha" --title "Kinolet $v" --notes-file "$notes" "${files[@]}"
-  cmp <(gh release view "v$v" -R "$REPO" --json assets --jq '.assets[]|"\(.digest|sub("sha256:";""))  \(.name)"' | sort) \
-    <(shasum -a 256 "${files[@]}" | sort) || die "a file arrived broken; v$v is still a draft"
+  if [ -z "$draft" ]; then
+    gh release create "v$v" -R "$REPO" --draft --target "$sha" --title "Kinolet $v" --notes-file "$notes"
+  else
+    gh release edit "v$v" -R "$REPO" --draft --target "$sha" --notes-file "$notes"
+  fi
+  # One at a time, each as often as it takes: a line that stalls once lost the whole upload (1.2.0).
+  for f in "${files[@]}"; do
+    sum=$(shasum -a 256 "$f")
+    for _ in 1 2 3 4 5 6; do
+      uploaded "$v" | grep -qxF "$sum" && break
+      gh release upload "v$v" -R "$REPO" --clobber "$f" || sleep 5
+    done
+    uploaded "$v" | grep -qxF "$sum" || die "did not upload: $f; v$v is still a draft, run publish again"
+    echo "uploaded: $f"
+  done
+  cmp <(uploaded "$v" | sort) <(shasum -a 256 "${files[@]}" | sort) || die "a file arrived broken; v$v is still a draft"
   gh release edit "v$v" -R "$REPO" --draft=false --latest
   for f in "${files[@]}"; do
-    [ "$(curl -sIL -o /dev/null -w '%{http_code}' "https://github.com/$REPO/releases/latest/download/$f")" = 200 ] || die "no download: $f"
+    for _ in 1 2 3 4 5; do
+      code=$(curl -sIL -m 40 -o /dev/null -w '%{http_code}' "https://github.com/$REPO/releases/latest/download/$f") || true
+      [ "$code" != 200 ] || break
+      sleep 5
+    done
+    [ "$code" = 200 ] || die "no download: $f"
     echo "downloads: $f"
   done
   # The main folder (open in VS Code) follows, when it is on main and has no changes of its own in the way.

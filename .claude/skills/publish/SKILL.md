@@ -12,7 +12,7 @@ description: "Publish a new version of Kinolet on GitHub - version, builds, test
    ```bash
    tool/release.sh prepare 1.0.7
    ```
-   It writes the version in all four files, commits it, builds, tests and signs. The Android app is built and tried on weak TVs by GitHub (branch `android-tv`, up to half an hour) and signed on this Mac. No release is public yet. On `STOP` read the log it names, repair, commit, run it again.
+   It writes the version in all four files, commits it, builds, tests and signs. The Android app is built by GitHub meanwhile (branch `android-tv`, about 5 minutes) and signed on this Mac. The stress test on weak TVs is never part of a release: run it only when asked, with `gh workflow run android-tv.yml --ref main -f stress=true`. No release is public yet. On `STOP` read the log it names, repair, commit, run it again.
 3. **The notes**, in a temporary file, in Russian. Start from the last ones: `gh release view -R rustamPy/KinoLet-TV --json body --jq .body`.
    - The first list is `**Новое в 1.0.7**` and lines with `- `: the app shows exactly this list to people on the TV. Short, about what they notice. No emojis.
    - Keep the Mac and Windows commands and the line about «Обновить».

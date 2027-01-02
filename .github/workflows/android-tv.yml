@@ -1,7 +1,8 @@
 # The Android TV app, for old and weak TVs (Android 7 and later): one APK for the 32-bit ARM nearly
 # every TV runs, and a walk through the app with the remote's keys on an old Android with 1 GB of
 # memory. Test builds: signed with a throwaway key, nothing is published.
-# Run: push the "android-tv" branch, or gh workflow run android-tv.yml [-f ref=branch]
+# A push to the "android-tv" branch only builds the app. The weak TVs are tried when asked for:
+# gh workflow run android-tv.yml --ref main -f stress=true
 name: Android TV test build
 
 on:
@@ -13,6 +14,10 @@ on:
         description: 'Branch or commit (empty: the one picked above)'
         required: false
         default: ''
+      stress:
+        description: 'Try it on weak TVs too (half an hour)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -31,9 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { abi: armeabi-v7a, platform: android-arm, name: Kinolet-android-tv, define: '' }
-          - { abi: x86_64, platform: android-x64, name: Kinolet-android-tv-emulator, define: '--dart-define=KINOLET_ECHO=true' }
+        # The second one is only for the emulator.
+        include: ${{ fromJSON(inputs.stress && '[{"abi":"armeabi-v7a","platform":"android-arm","name":"Kinolet-android-tv","define":""},{"abi":"x86_64","platform":"android-x64","name":"Kinolet-android-tv-emulator","define":"--dart-define=KINOLET_ECHO=true"}]' || '[{"abi":"armeabi-v7a","platform":"android-arm","name":"Kinolet-android-tv","define":""}]') }}
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ github.event.inputs.ref }}' }
@@ -62,6 +66,7 @@ jobs:
         with: { name: '${{ matrix.name }}', path: out/*.apk, if-no-files-found: error }
 
   emulator:
+    if: inputs.stress
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 50

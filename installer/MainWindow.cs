@@ -59,7 +59,7 @@ public sealed class MainWindow : Window, IAsk
                 new StackPanel
                 {
                     VerticalAlignment = VerticalAlignment.Center,
-                    Children = { Words("Kinolet", 28, Ink, Heading, FontWeight.Black), Words(T("Установка на телевизор", "Install on a TV"), 14, Dim) },
+                    Children = { Words("Kinolet", 28, Ink, Heading, FontWeight.Black), Words(T("Установка на твой телевизор", "Install on your TV"), 14, Dim) },
                 },
             },
         };
