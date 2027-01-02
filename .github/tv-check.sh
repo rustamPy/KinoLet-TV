@@ -17,7 +17,13 @@ sleep 8; shot start
 sleep 12; shot after20s
 # The remote: every step is a key, and a screenshot shows where the focus went.
 for step in DPAD_DOWN DPAD_DOWN DPAD_RIGHT DPAD_RIGHT DPAD_CENTER; do key KEYCODE_$step; shot "$step"; done
-sleep 6; shot opened
+sleep 15; shot opened
+# The film itself: it plays, and the memory it takes while it does.
+key KEYCODE_DPAD_CENTER 25; shot film
+key KEYCODE_DPAD_RIGHT 8; shot film-later
+key KEYCODE_DPAD_DOWN 1; key KEYCODE_DPAD_DOWN 1; shot film-buttons
+echo "PLAYING:"; adb shell dumpsys meminfo com.rustampy.kinolet.tv | grep -E 'TOTAL|Graphics' | head -3
+for i in 1 2; do key KEYCODE_BACK 2; shot "film-back-$i"; done
 for step in DPAD_DOWN DPAD_DOWN DPAD_CENTER; do key KEYCODE_$step; shot "$step"; done
 sleep 6; shot after-ok
 key KEYCODE_BACK; shot back
@@ -49,6 +55,6 @@ adb logcat -d > "$out/logcat.txt"
 grep -E 'flutter|kinolet|FATAL|AndroidRuntime' "$out/logcat.txt" | tail -80 > "$out/logcat-kinolet.txt"
 # The app's own events (KINOLET_ECHO build): what loaded and how long it took.
 grep -o 'KINOLET {.*' "$out/logcat.txt" > "$out/events.txt"; echo "events: $(wc -l < "$out/events.txt")"
-grep -E '"c":"(site|http|dns|app)"' "$out/events.txt" | head -60
+grep -E '"c":"(site|http|dns|app|player|mpv)"' "$out/events.txt" | head -90
 adb shell dumpsys meminfo com.rustampy.kinolet.tv | grep -E 'TOTAL|Native Heap' | head -3
 echo done

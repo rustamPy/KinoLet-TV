@@ -535,6 +535,7 @@ class _RootScreenState extends State<RootScreen> with WidgetsBindingObserver {
 
           return wide
               ? Scaffold(
+                  resizeToAvoidBottomInset: false, // each page makes room for the keyboard where it needs to
                   body: Stack(children: [
                     Positioned.fill(
                       left: K.rail,

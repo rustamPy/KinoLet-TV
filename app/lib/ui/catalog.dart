@@ -118,6 +118,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     if (Orientation2.tv) {
       return Scaffold(
+        resizeToAvoidBottomInset: false, // the field is at the top: the keyboard takes nothing of it
         body: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
             width: 310,

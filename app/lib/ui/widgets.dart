@@ -764,6 +764,8 @@ class Orientation2 {
   }
 
   static void app() {
+    // Android's clock and battery lay over the page on a TV box.
+    if (tv && Platform.isAndroid) SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     if (phone) SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
   }
 
