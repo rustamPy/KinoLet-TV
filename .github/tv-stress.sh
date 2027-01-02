@@ -80,6 +80,11 @@ for i in 1 2 3; do
 done
 sleep 8; row after-films "memory given back"
 
+# Five minutes of one film without a stop: memory that only grows would show here.
+key KEYCODE_DPAD_CENTER; sleep 14; key KEYCODE_DPAD_CENTER; sleep 20
+for i in 1 2 3 4 5; do row "long-film-min-$i" "errors so far: $(events error)"; sleep 55; done
+for k in 1 2 3; do key KEYCODE_BACK; sleep 2; done; front; sleep 8; row after-long-film "memory given back"
+
 sh am send-trim-memory $app RUNNING_CRITICAL; sleep 5; row memory-alarm "Android asked for memory back"
 
 fi
