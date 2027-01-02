@@ -55,13 +55,14 @@ jobs:
   emulator:
     needs: apk
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: tv, ram: 1024M, cores: 2 }
-          - { name: tv-weakest, ram: 768M, cores: 1 }
+          - { name: tv, ram: 1024M, cores: 2, script: tv-check.sh }
+          - { name: stress-weak, ram: 1024M, cores: 2, script: tv-stress.sh }
+          - { name: stress-weakest, ram: 768M, cores: 1, script: tv-stress.sh }
     steps:
       - uses: actions/checkout@v7
         with: { ref: '${{ github.event.inputs.ref }}' }
@@ -91,7 +92,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
             dotnet check/AdbCheck.dll install out/Kinolet-android-tv-emulator.apk
-            bash .github/tv-check.sh tvshots
+            bash .github/${{ matrix.script }} tvshots
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: '${{ matrix.name }}', path: tvshots, if-no-files-found: ignore }
