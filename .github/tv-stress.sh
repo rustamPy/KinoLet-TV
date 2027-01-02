@@ -34,7 +34,7 @@ launch() { sh am start -W -n $app/com.rustampy.kinolet.MainActivity | awk -F: '/
 front() { sh dumpsys window | grep -q "mCurrentFocus.*$app" || launch >/dev/null; }
 home() { for i in 1 2 3 4 5; do sh dumpsys window | grep -q "mCurrentFocus.*$app" || break; key KEYCODE_BACK; sleep 1; done; sleep 1; front; sleep 3; }
 
-{ echo "### Android $(sh getprop ro.build.version.release), $(sh cat /proc/meminfo | awk '/MemTotal/ {print int($2/1024)}') MB for everything, cores: $(sh nproc)"
+{ echo "### Android $(sh getprop ro.build.version.release)"; echo; cat weak.txt
   echo; echo '| Test | Alive | App, MB | Web views, MB | TV has left, MB | Seen |'; echo '|---|---|---|---|---|---|'; } | tee "$md"
 
 t=; for i in 1 2 3; do adb shell am force-stop $app; sleep 2; t="$t $(launch)"; sleep 6; done
